@@ -83,7 +83,7 @@ module tb;
                                       output integer tested, output integer covered);
         integer x0, y0, x1, y1, x2, y2, color;
         integer left, right, top, bottom, area;
-        integer x, y, e0, e1, e2, inside;
+        integer x, y, e0, e1, e2, covered_pixel;
         begin
             if (clear_first)
                 for (integer i = 0; i < PIXELS; ++i) expected[i] = 0;
@@ -124,9 +124,8 @@ module tb;
                     e0 = edge_value(x0, y0, x1, y1, 16*x + 8, 16*y + 8);
                     e1 = edge_value(x1, y1, x2, y2, 16*x + 8, 16*y + 8);
                     e2 = edge_value(x2, y2, x0, y0, 16*x + 8, 16*y + 8);
-                    inside = area > 0 ? (e0 >= 0 && e1 >= 0 && e2 >= 0) :
-                                         (e0 <= 0 && e1 <= 0 && e2 <= 0);
-                    if (inside) begin
+                    covered_pixel = area > 0 ? (e0 >= 0 && e1 >= 0 && e2 >= 0) : (e0 <= 0 && e1 <= 0 && e2 <= 0);
+                    if (covered_pixel) begin
                         expected[y*WIDTH + x] = color;
                         ++covered;
                     end
