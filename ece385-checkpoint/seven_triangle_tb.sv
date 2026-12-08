@@ -74,7 +74,11 @@ module tb;
                 endcase
             endcase
 
-            scene_coord = triangle >= 2 ? base + frame_offset(frame) : base;
+            // only x coordinates move with the animated tree.
+            scene_coord = (triangle >= 2 && (coordinate == 0 ||
+                                             coordinate == 2 ||
+                                             coordinate == 4))
+                          ? base + frame_offset(frame) : base;
         end
     endfunction
 
