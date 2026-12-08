@@ -1,7 +1,7 @@
 module urbana_video (
-    input logic Clk, reset_rtl_0, ready,
+    input logic Clk, reset_rtl_0, ready, frame_done_toggle,
     input logic [7:0] scan_pixel,
-    output logic pixel_clk, render_reset,
+    output logic pixel_clk, render_reset, scan_buffer_select, swap_ack_toggle,
     output logic [16:0] scan_addr,
     output logic hdmi_tmds_clk_p, hdmi_tmds_clk_n,
     output logic [2:0] hdmi_tmds_data_p, hdmi_tmds_data_n
@@ -30,8 +30,12 @@ module urbana_video (
 
 
     scanout scan (.pixel_clk(pclk), .reset(pixel_rst[1]), .ready(ready),
-                  .scan_pixel(scan_pixel), .scan_addr(scan_addr), .red(red),
-                  .green(green), .blue(blue), .hsync(hsync), .vsync(vsync), .active(active));
+                  .frame_done_toggle(frame_done_toggle),
+                  .scan_pixel(scan_pixel), .scan_addr(scan_addr),
+                  .scan_buffer_select(scan_buffer_select),
+                  .swap_ack_toggle(swap_ack_toggle), .red(red),
+                  .green(green), .blue(blue), .hsync(hsync), .vsync(vsync),
+                  .active(active));
     
     hdmi_tx_0 hdmi (
         .pix_clk(pclk),
@@ -59,6 +63,7 @@ module gpu_top (
 );
 wire clk_from_pin, render_clk;
 wire ready, pixel_clk, render_reset;
+wire frame_done_toggle, swap_ack_toggle, scan_buffer_select;
 wire [16:0] scan_addr;
 wire [7:0] scan_pixel;
 
@@ -75,7 +80,10 @@ gpu_framebuffer fb (
     .reset(render_reset),
     .pixel_clk(pixel_clk),
     .scan_addr(scan_addr),
+    .scan_buffer_select(scan_buffer_select),
+    .swap_ack_toggle(swap_ack_toggle),
     .scan_pixel(scan_pixel),
-    .ready(ready)
+    .ready(ready),
+    .frame_done_toggle(frame_done_toggle)
 );
 endmodule
