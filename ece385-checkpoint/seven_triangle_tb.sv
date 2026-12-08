@@ -271,13 +271,13 @@ module tb;
     integer triangle_writes [0:DISPLAY_FRAMES-1][0:TRIANGLES-1];
     integer ref_tested [0:FRAME_COUNT-1][0:TRIANGLES-1];
     integer ref_covered [0:FRAME_COUNT-1][0:TRIANGLES-1];
-    integer render_sequence = 0;
+    integer render_index = 0;
     integer displayed_frames = 0;
     logic last_swap_ack = 0;
 
     // compare the newly selected front buffer against the independent frame
     // image as soon as scanout acknowledges a swap.
-    task automatic check_display_frame(input integer sequence, input integer frame);
+    task automatic check_display_frame(input integer display_index, input integer frame);
         integer checksum, expected_checksum, nonzero, expected_nonzero;
         logic [7:0] observed_pixel;
         begin
@@ -291,16 +291,16 @@ module tb;
                 else
                     observed_pixel = frame_dut.memory0[i];
                 if (observed_pixel !== expected_frames[frame][i])
-                    $fatal(1, "display frame %0d failed at pixel %0d", sequence, i);
+                    $fatal(1, "display frame %0d failed at pixel %0d", display_index, i);
                 checksum = checksum * 33 + observed_pixel;
                 expected_checksum = expected_checksum * 33 + expected_frames[frame][i];
                 if (observed_pixel != 0) ++nonzero;
                 if (expected_frames[frame][i] != 0) ++expected_nonzero;
             end
             if (checksum != expected_checksum || nonzero != expected_nonzero)
-                $fatal(1, "display summary failed for frame %0d", sequence);
-            $display("DISPLAY sequence=%0d scene=%0d buffer=%0d nonzero=%0d checksum=0x%08x",
-                     sequence, frame, scan_buffer_select, nonzero, checksum);
+                $fatal(1, "display summary failed for frame %0d", display_index);
+            $display("DISPLAY index=%0d scene=%0d buffer=%0d nonzero=%0d checksum=0x%08x",
+                     display_index, frame, scan_buffer_select, nonzero, checksum);
         end
     endtask
 
@@ -309,16 +309,16 @@ module tb;
     always @(posedge clk) begin
         if (!fb_reset) begin
             ++cycle_count;
-            if (render_sequence < DISPLAY_FRAMES) begin
+            if (render_index < DISPLAY_FRAMES) begin
                 if (frame_dut.write_enable && frame_dut.state == 0) begin
-                    ++frame_clear_writes[render_sequence];
-                    if (frame_first_clear[render_sequence] < 0)
-                        frame_first_clear[render_sequence] = cycle_count;
+                    ++frame_clear_writes[render_index];
+                    if (frame_first_clear[render_index] < 0)
+                        frame_first_clear[render_index] = cycle_count;
                 end
                 if (frame_dut.draw.state == 2)
-                    ++triangle_tested[render_sequence][frame_dut.triangle_idx];
+                    ++triangle_tested[render_index][frame_dut.triangle_idx];
                 if (frame_dut.write_enable && frame_dut.state != 0 && frame_dut.draw.wr)
-                    ++triangle_writes[render_sequence][frame_dut.triangle_idx];
+                    ++triangle_writes[render_index][frame_dut.triangle_idx];
 
                 // a write to the selected front buffer would allow tearing.
                 if (frame_dut.write_enable &&
@@ -330,13 +330,13 @@ module tb;
         // sample state after nonblocking assignments have settled.
         #1;
         if (!fb_reset) begin
-            if (render_sequence < DISPLAY_FRAMES) begin
+            if (render_index < DISPLAY_FRAMES) begin
                 if (frame_dut.state == 1)
-                    triangle_start[render_sequence][frame_dut.triangle_idx] = cycle_count;
+                    triangle_start[render_index][frame_dut.triangle_idx] = cycle_count;
                 if (frame_dut.draw.done) begin
-                    triangle_done[render_sequence][frame_dut.triangle_idx] = cycle_count;
+                    triangle_done[render_index][frame_dut.triangle_idx] = cycle_count;
                     if (frame_dut.triangle_idx == TRIANGLES - 1)
-                        frame_final_done[render_sequence] = cycle_count;
+                        frame_final_done[render_index] = cycle_count;
                 end
             end
 
@@ -349,7 +349,7 @@ module tb;
                                         displayed_frames % FRAME_COUNT);
                     frame_swap_cycle[displayed_frames] = cycle_count;
                     ++displayed_frames;
-                    ++render_sequence;
+                    ++render_index;
                 end
             end
         end
@@ -416,7 +416,7 @@ module tb;
                 frame_swap_cycle[frame] < 0)
                 $fatal(1, "missing timing marker for frame %0d", frame);
 
-            $display("FRAME sequence=%0d scene=%0d clear_cycles=%0d "
+            $display("FRAME index=%0d scene=%0d clear_cycles=%0d "
                      "render_cycles=%0d display_wait_cycles=%0d",
                      frame, frame % FRAME_COUNT, frame_clear_writes[frame],
                      frame_final_done[frame] - frame_first_clear[frame] + 1,
@@ -433,7 +433,7 @@ module tb;
                         ref_covered[frame % FRAME_COUNT][triangle])
                     $fatal(1, "triangle statistics failed for frame %0d triangle %0d",
                            frame, triangle);
-                $display("FRAME triangle=%0d sequence=%0d launch_to_done_cycles=%0d "
+                $display("FRAME triangle=%0d index=%0d launch_to_done_cycles=%0d "
                          "tested=%0d covered=%0d writes=%0d",
                          triangle, frame,
                          triangle_done[frame][triangle] -
