@@ -23,8 +23,16 @@ module gpu_framebuffer (
 
     // each buffer stores one 320 by 240 rgb332 frame. the scanout reads one
     // buffer while the rasterizer clears or writes the other buffer.
-    (* ram_style = "block" *) logic [7:0] memory0[0:76799];
-    (* ram_style = "block" *) logic [7:0] memory1[0:76799];
+    logic [7:0] memory0_scan_pixel, memory1_scan_pixel;
+    logic memory0_sbiterr, memory0_dbiterr;
+    logic memory1_sbiterr, memory1_dbiterr;
+
+    // keep simulation-visible mirrors for the framebuffer testbench. synthesis
+    // ignores these mirrors; the xpm instances below implement the real bram.
+    // synthesis translate_off
+    logic [7:0] memory0[0:76799];
+    logic [7:0] memory1[0:76799];
+    // synthesis translate_on
 
     // ready remains high after the first frame has been rendered so scanout
     // keeps displaying the last complete frame during future renders.
@@ -55,6 +63,104 @@ assign write_enable = !reset && ((state == CLEAR) || wr);
 assign write_addr   = (state == CLEAR) ? clear_addr : draw_addr;
 assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
+    // use independent-clock simple-dual-port xpm memories so vivado maps both
+    // framebuffer copies into block ram instead of distributed ram.
+    xpm_memory_sdpram #(
+        .ADDR_WIDTH_A(17),
+        .ADDR_WIDTH_B(17),
+        .AUTO_SLEEP_TIME(0),
+        .BYTE_WRITE_WIDTH_A(8),
+        .CASCADE_HEIGHT(0),
+        .CLOCKING_MODE("independent_clock"),
+        .ECC_MODE("no_ecc"),
+        .MEMORY_OPTIMIZATION("true"),
+        .MEMORY_PRIMITIVE("block"),
+        .MEMORY_SIZE(614400),
+        .MESSAGE_CONTROL(0),
+        .READ_DATA_WIDTH_B(8),
+        .READ_LATENCY_B(1),
+        .READ_RESET_VALUE_B("0"),
+        .RST_MODE_B("SYNC"),
+        .SIM_ASSERT_CHK(0),
+        .USE_EMBEDDED_CONSTRAINT(1),
+        .WAKEUP_TIME("disable_sleep"),
+        .WRITE_DATA_WIDTH_A(8),
+        .WRITE_MODE_B("read_first"),
+        .WRITE_PROTECT(1)
+    ) memory0_bram (
+        .clka(clk),
+        .ena(write_enable && !render_buffer),
+        .wea(1'b1),
+        .addra(write_addr),
+        .dina(write_data),
+        .clkb(pixel_clk),
+        .enb(1'b1),
+        .regceb(1'b1),
+        .addrb(scan_addr),
+        .doutb(memory0_scan_pixel),
+        .rstb(1'b0),
+        .sleep(1'b0),
+        .injectsbiterra(1'b0),
+        .injectdbiterra(1'b0),
+        .sbiterrb(memory0_sbiterr),
+        .dbiterrb(memory0_dbiterr)
+    );
+
+    xpm_memory_sdpram #(
+        .ADDR_WIDTH_A(17),
+        .ADDR_WIDTH_B(17),
+        .AUTO_SLEEP_TIME(0),
+        .BYTE_WRITE_WIDTH_A(8),
+        .CASCADE_HEIGHT(0),
+        .CLOCKING_MODE("independent_clock"),
+        .ECC_MODE("no_ecc"),
+        .MEMORY_OPTIMIZATION("true"),
+        .MEMORY_PRIMITIVE("block"),
+        .MEMORY_SIZE(614400),
+        .MESSAGE_CONTROL(0),
+        .READ_DATA_WIDTH_B(8),
+        .READ_LATENCY_B(1),
+        .READ_RESET_VALUE_B("0"),
+        .RST_MODE_B("SYNC"),
+        .SIM_ASSERT_CHK(0),
+        .USE_EMBEDDED_CONSTRAINT(1),
+        .WAKEUP_TIME("disable_sleep"),
+        .WRITE_DATA_WIDTH_A(8),
+        .WRITE_MODE_B("read_first"),
+        .WRITE_PROTECT(1)
+    ) memory1_bram (
+        .clka(clk),
+        .ena(write_enable && render_buffer),
+        .wea(1'b1),
+        .addra(write_addr),
+        .dina(write_data),
+        .clkb(pixel_clk),
+        .enb(1'b1),
+        .regceb(1'b1),
+        .addrb(scan_addr),
+        .doutb(memory1_scan_pixel),
+        .rstb(1'b0),
+        .sleep(1'b0),
+        .injectsbiterra(1'b0),
+        .injectdbiterra(1'b0),
+        .sbiterrb(memory1_sbiterr),
+        .dbiterrb(memory1_dbiterr)
+    );
+
+    assign scan_pixel = scan_buffer_select ? memory1_scan_pixel : memory0_scan_pixel;
+
+    // mirror writes only in simulation so the existing integration test can
+    // inspect complete framebuffer contents without affecting synthesis.
+    // synthesis translate_off
+    always_ff @(posedge clk)
+        if (write_enable) begin
+            if (render_buffer)
+                memory1[write_addr] <= write_data;
+            else
+                memory0[write_addr] <= write_data;
+        end
+    // synthesis translate_on
+
 // synchronize the pixel-clock swap acknowledgment into the render clock
 // domain. a toggle is used so no short pulse can be missed.
 always_ff @(posedge clk)
@@ -65,22 +171,6 @@ always_ff @(posedge clk)
         swap_ack_meta <= swap_ack_toggle;
         swap_ack_sync <= swap_ack_meta;
     end
-
-// write the selected back buffer on the render clock.
-always_ff @(posedge clk)
-    if (write_enable) begin
-        if (render_buffer)
-            memory1[write_addr] <= write_data;
-        else
-            memory0[write_addr] <= write_data;
-    end
-
-// independently read the selected front buffer for the scanout clock domain.
-always_ff @(posedge pixel_clk)
-    if (scan_buffer_select)
-        scan_pixel <= memory1[scan_addr];
-    else
-        scan_pixel <= memory0[scan_addr];
 
 // control clearing, triangle launches, rendering, frame completion, and
 // buffer reuse after a display-side swap.

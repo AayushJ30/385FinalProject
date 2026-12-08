@@ -46,7 +46,10 @@ the wizard for 100 MHz input and 25.2/126 MHz output, or the course 25/125 MHz
 pair. The first output is the pixel clock. The hardware renderer now keeps two
 framebuffers, renders the next translated tree into the back buffer, and swaps
 buffers only at an HDMI frame boundary. Check implementation timing and program
-the board. The monitor should show the four-frame tree translation after reset.
+the board. The framebuffer uses two Vivado XPM simple-dual-port memories with
+the block-memory primitive selected explicitly, so the two 320x240 buffers map
+to BRAM rather than distributed LUT RAM. The monitor should show the four-frame
+tree translation after reset.
 
 ## MicroBlaze board
 
