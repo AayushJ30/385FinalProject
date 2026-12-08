@@ -291,7 +291,10 @@ module tb;
                 else
                     observed_pixel = frame_dut.memory0[i];
                 if (observed_pixel !== expected_frames[frame][i])
-                    $fatal(1, "display frame %0d failed at pixel %0d", display_index, i);
+                    $fatal(1, "display frame %0d failed at pixel %0d: observed=0x%02x expected=0x%02x memory0=0x%02x memory1=0x%02x scan_buffer=%0d render_buffer=%0d",
+                           display_index, i, observed_pixel, expected_frames[frame][i],
+                           frame_dut.memory0[i], frame_dut.memory1[i],
+                           scan_buffer_select, frame_dut.render_buffer);
                 checksum = checksum * 33 + observed_pixel;
                 expected_checksum = expected_checksum * 33 + expected_frames[frame][i];
                 if (observed_pixel != 0) ++nonzero;
