@@ -2,7 +2,7 @@
   "design": {
     "design_info": {
       "boundary_crc": "0xDB324B5540580F88",
-      "device": "xc7s6csga225-1IL",
+      "device": "xc7s50csga324-1IL",
       "gen_directory": "../../../../FinalCpu.gen/sources_1/bd/mb_block",
       "name": "mb_block",
       "rev_ctrl_bd_flag": "RevCtrlBdOff",
@@ -60,20 +60,8 @@
           }
         },
         "port_maps": {
-          "TRI_I": {
-            "physical_name": "gpio_rtl_0_tri_i",
-            "direction": "I",
-            "left": "31",
-            "right": "0"
-          },
           "TRI_O": {
             "physical_name": "gpio_rtl_0_tri_o",
-            "direction": "O",
-            "left": "31",
-            "right": "0"
-          },
-          "TRI_T": {
-            "physical_name": "gpio_rtl_0_tri_t",
             "direction": "O",
             "left": "31",
             "right": "0"
@@ -140,9 +128,9 @@
           }
         },
         "port_maps": {
-          "TRI_O": {
-            "physical_name": "gpio_rtl_2_tri_o",
-            "direction": "O",
+          "TRI_I": {
+            "physical_name": "gpio_rtl_2_tri_i",
+            "direction": "I",
             "left": "31",
             "right": "0"
           }
@@ -443,7 +431,12 @@
         "xci_name": "mb_block_axi_gpio_0_0",
         "xci_path": "ip\\mb_block_axi_gpio_0_0\\mb_block_axi_gpio_0_0.xci",
         "inst_hier_path": "axi_gpio_0",
-        "has_run_ip_tcl": "true"
+        "has_run_ip_tcl": "true",
+        "parameters": {
+          "C_ALL_OUTPUTS": {
+            "value": "1"
+          }
+        }
       },
       "axi_bram_ctrl_0": {
         "vlnv": "xilinx.com:ip:axi_bram_ctrl:4.1",
@@ -2154,7 +2147,7 @@
         "inst_hier_path": "axi_gpio_2",
         "has_run_ip_tcl": "true",
         "parameters": {
-          "C_ALL_OUTPUTS": {
+          "C_ALL_INPUTS": {
             "value": "1"
           }
         }
@@ -2410,7 +2403,7 @@
               "SEG_axi_bram_ctrl_0_Mem0": {
                 "address_block": "/axi_bram_ctrl_0/S_AXI/Mem0",
                 "offset": "0xC0000000",
-                "range": "8K"
+                "range": "256K"
               },
               "SEG_axi_gpio_0_Reg": {
                 "address_block": "/axi_gpio_0/S_AXI/Reg",
