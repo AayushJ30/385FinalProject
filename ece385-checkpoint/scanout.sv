@@ -13,7 +13,8 @@ module scanout (
     (* ASYNC_REG = "TRUE" *) logic frame_done_meta, frame_done_sync;
     logic frame_done_seen;
     logic show_frame;
-    wire visible = x < 640 && y < 480;
+    logic visible;
+    assign visible = x < 640 && y < 480;
     assign scan_addr = visible ? 17'(y[9:1] * 320 + x[9:1]) : 17'd0;
     assign red   = active && show_frame ? {scan_pixel[7:5], scan_pixel[7]} : 4'd0;
     assign green = active && show_frame ? {scan_pixel[4:2], scan_pixel[4]} : 4'd0;

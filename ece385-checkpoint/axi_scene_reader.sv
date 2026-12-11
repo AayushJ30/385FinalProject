@@ -3,26 +3,26 @@ module axi_scene_reader #(
 ) (
     input logic clk, reset,
     input logic request_valid,
-    output wire request_ready,
+    output logic request_ready,
     input logic [31:0] request_addr,
     output logic record_valid,
     input logic record_ready,
     output logic [127:0] record_data,
     output logic error,
     output logic [31:0] m_axi_araddr,
-    output wire [7:0] m_axi_arlen,
-    output wire [2:0] m_axi_arsize,
-    output wire [1:0] m_axi_arburst,
-    output wire m_axi_arlock,
-    output wire [3:0] m_axi_arcache,
-    output wire [2:0] m_axi_arprot,
-    output wire [3:0] m_axi_arqos,
-    output wire m_axi_arvalid,
+    output logic [7:0] m_axi_arlen,
+    output logic [2:0] m_axi_arsize,
+    output logic [1:0] m_axi_arburst,
+    output logic m_axi_arlock,
+    output logic [3:0] m_axi_arcache,
+    output logic [2:0] m_axi_arprot,
+    output logic [3:0] m_axi_arqos,
+    output logic m_axi_arvalid,
     input logic m_axi_arready,
     input logic [31:0] m_axi_rdata,
     input logic [1:0] m_axi_rresp,
     input logic m_axi_rlast, m_axi_rvalid,
-    output wire m_axi_rready
+    output logic m_axi_rready
 );
     // one aligned four-beat transaction and one record holding register.
     // alignment prevents any burst from crossing an axi 4 kib boundary.

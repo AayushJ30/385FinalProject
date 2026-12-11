@@ -243,16 +243,17 @@ module cpu_framebuffer (
     // 38 banks cover both buffers without rounding the whole memory to 64k words.
     localparam integer BANK_WORDS = 1024;
     localparam integer BANK_COUNT = (TOTAL_WORDS + BANK_WORDS - 1) / BANK_WORDS;
-    wire [31:0] cpu_bank_data [0:BANK_COUNT-1];
-    wire [31:0] scan_bank_data [0:BANK_COUNT-1];
+    logic [31:0] cpu_bank_data [0:BANK_COUNT-1];
+    logic [31:0] scan_bank_data [0:BANK_COUNT-1];
 
     // the cpu presents byte addresses, while the memory array is indexed by
     // 32-bit words.
-    wire [15:0] word_addr = bram_addr[17:2];
-    wire [15:0] scan_word_addr = scan_buffer_select
-                               ? WORDS_PER_BUFFER + scan_addr[16:2]
-                               : scan_addr[16:2];
-    wire [31:0] scan_word;
+    logic [15:0] word_addr, scan_word_addr;
+    logic [31:0] scan_word;
+    assign word_addr = bram_addr[17:2];
+    assign scan_word_addr = scan_buffer_select
+                          ? WORDS_PER_BUFFER + scan_addr[16:2]
+                          : scan_addr[16:2];
     logic [1:0] scan_lane;
     logic [5:0] cpu_bank, scan_bank;
     logic cpu_read_valid, scan_read_valid;

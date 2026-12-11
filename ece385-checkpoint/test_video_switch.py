@@ -148,7 +148,7 @@ def main():
             return
         subprocess.run(['iverilog', '-g2012', '-s', 'video_switch_tb', '-I.', '-o', str(out/'tb'),
                         *[name for name in RTL if name != 'ddr_scene_tb.sv'],
-                        'video_selector.v', 'video_switch_tb.sv'], cwd=ROOT, check=True)
+                        'video_selector.sv', 'video_switch_tb.sv'], cwd=ROOT, check=True)
         subprocess.run(['vvp', str(out/'tb'), f'+ASSET={out}/video1.hex', f'+ASSET2={out}/video2.hex',
                         f'+PIXELS={out}/pixels.hex', f'+STATS={out}/stats.hex'], check=True, timeout=240)
 

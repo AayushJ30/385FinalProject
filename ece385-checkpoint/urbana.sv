@@ -7,8 +7,9 @@ module urbana_video (
     output logic [2:0] hdmi_tmds_data_p, hdmi_tmds_data_n
 );
     // pixel timing and render timing are separate clocks from the same wizard.
-    wire pclk, sclk, locked;
-    wire reset_async = reset_rtl_0 || !locked;
+    logic pclk, sclk, locked;
+    logic reset_async;
+    assign reset_async = reset_rtl_0 || !locked;
     (* ASYNC_REG = "TRUE" *) logic [1:0] pixel_rst, render_rst;
     logic [3:0] red, green, blue;
     logic hsync, vsync, active;
@@ -63,11 +64,11 @@ module gpu_top (
     output logic [2:0] hdmi_tmds_data_p, hdmi_tmds_data_n
 );
 // this top is kept for the original on-board bram demo.
-wire clk_from_pin, render_clk;
-wire ready, pixel_clk, render_reset;
-wire frame_done_toggle, swap_ack_toggle, scan_buffer_select;
-wire [16:0] scan_addr;
-wire [7:0] scan_pixel;
+logic clk_from_pin, render_clk;
+logic ready, pixel_clk, render_reset;
+logic frame_done_toggle, swap_ack_toggle, scan_buffer_select;
+logic [16:0] scan_addr;
+logic [7:0] scan_pixel;
 
 IBUF board_clk_in (.I(Clk), .O(clk_from_pin));
 BUFG render_clk_buf (.I(clk_from_pin), .O(render_clk));

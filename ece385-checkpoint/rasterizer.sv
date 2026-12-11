@@ -5,7 +5,7 @@ module rasterizer (
     input logic signed [15:0] x0, y0, x1, y1, x2, y2,
     input logic [7:0] color,
     output logic busy, done, wr,
-    output wire candidate_valid,
+    output logic candidate_valid,
     output logic [16:0] addr,
     output logic [7:0] pixel
 );
@@ -41,17 +41,20 @@ module rasterizer (
     endfunction
 
     // convert fixed-point vertex bounds into integer pixel coordinates.
-    wire signed [31:0] lx = min3(vx[0],vx[1],vx[2]) >>> 4;
-    wire signed [31:0] hx = max3(vx[0],vx[1],vx[2]) >>> 4;
-    wire signed [31:0] ly = min3(vy[0],vy[1],vy[2]) >>> 4;
-    wire signed [31:0] hy = max3(vy[0],vy[1],vy[2]) >>> 4;
+    logic signed [31:0] lx, hx, ly, hy;
+    assign lx = min3(vx[0],vx[1],vx[2]) >>> 4;
+    assign hx = max3(vx[0],vx[1],vx[2]) >>> 4;
+    assign ly = min3(vy[0],vy[1],vy[2]) >>> 4;
+    assign hy = max3(vy[0],vy[1],vy[2]) >>> 4;
     // clamp the bounding box to the legal framebuffer dimensions.
-    wire signed [31:0] lo_x = lx < 0 ? 0 : lx;
-    wire signed [31:0] hi_x = hx > 319 ? 319 : hx;
-    wire signed [31:0] lo_y = ly < 0 ? 0 : ly;
-    wire signed [31:0] hi_y = hy > 239 ? 239 : hy;
+    logic signed [31:0] lo_x, hi_x, lo_y, hi_y;
+    assign lo_x = lx < 0 ? 0 : lx;
+    assign hi_x = hx > 319 ? 319 : hx;
+    assign lo_y = ly < 0 ? 0 : ly;
+    assign hi_y = hy > 239 ? 239 : hy;
     // the sign of the area identifies the triangle winding direction.
-    wire signed [31:0] area = edge_at(vx[0],vy[0],vx[1],vy[1],vx[2],vy[2]);
+    logic signed [31:0] area;
+    assign area = edge_at(vx[0],vy[0],vx[1],vy[1],vx[2],vy[2]);
 
     // busy is high in setup and walk. wr is high when the current pixel center
     // passes all three edge tests.

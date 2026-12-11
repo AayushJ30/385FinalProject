@@ -7,18 +7,18 @@ module scene_stream_renderer #(
     input logic clk, reset, enable,
     input logic requested_video,
     output logic active_video,
-    output wire request_valid,
+    output logic request_valid,
     input logic request_ready,
     output logic [31:0] request_addr,
     input logic record_valid,
-    output wire record_ready,
+    output logic record_ready,
     input logic [127:0] record_data,
     input logic reader_error,
     input logic swap_ack_toggle,
     output logic ready, frame_done_toggle, render_buffer, error,
-    output wire write_enable,
-    output wire [16:0] write_addr,
-    output wire [7:0] write_pixel,
+    output logic write_enable,
+    output logic [16:0] write_addr,
+    output logic [7:0] write_pixel,
     output logic [31:0] frame_index,
     output logic [63:0] render_cycles, display_wait_cycles,
     output logic [31:0] tested_pixels, covered_pixels, triangle_count,
@@ -37,20 +37,22 @@ module scene_stream_renderer #(
         ADVANCE, COMPLETE, WAIT_SWAP, FAILED} State;
     State state;
     logic [31:0] frames, asset_bytes, triangle_index;
-    wire [31:0] asset_base = active_video ? VIDEO2_BASE : ASSET_BASE;
-    wire [31:0] asset_capacity = active_video ? VIDEO2_CAPACITY : ASSET_CAPACITY;
+    logic [31:0] asset_base, asset_capacity;
+    assign asset_base = active_video ? VIDEO2_BASE : ASSET_BASE;
+    assign asset_capacity = active_video ? VIDEO2_CAPACITY : ASSET_CAPACITY;
     logic [16:0] clear_addr;
     logic [127:0] triangle;
     logic [63:0] cycles, wait_cycles;
     (* ASYNC_REG = "TRUE" *) logic ack_meta, ack_sync;
     logic ack_seen;
-    wire raster_done, raster_write, candidate_valid;
-    wire [16:0] raster_addr;
-    wire [7:0] raster_pixel;
-    wire [31:0] field0 = record_data[31:0];
-    wire [31:0] field1 = record_data[63:32];
-    wire [31:0] field2 = record_data[95:64];
-    wire [31:0] field3 = record_data[127:96];
+    logic raster_done, raster_write, candidate_valid;
+    logic [16:0] raster_addr;
+    logic [7:0] raster_pixel;
+    logic [31:0] field0, field1, field2, field3;
+    assign field0 = record_data[31:0];
+    assign field1 = record_data[63:32];
+    assign field2 = record_data[95:64];
+    assign field3 = record_data[127:96];
     logic coordinates_ok;
     always_comb begin
         coordinates_ok = 1;

@@ -8,7 +8,7 @@ foreach name {video1.hex video2.hex pixels.hex stats.hex} {
     }
 }
 create_project video_sim [file join $root build "xsim_videos_[clock microseconds]"] -part xc7s50csga324-1IL
-foreach name {rasterizer.sv framebuffer.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout.sv video_selector.v video_switch_tb.sv scene.svh} {
+foreach name {rasterizer.sv framebuffer.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout.sv video_selector.sv video_switch_tb.sv scene.svh} {
     add_files -norecurse [file join $root $name]
 }
 set_property file_type {Verilog Header} [get_files [file join $root scene.svh]]
