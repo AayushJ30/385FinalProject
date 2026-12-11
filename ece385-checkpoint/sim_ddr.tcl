@@ -51,7 +51,7 @@ foreach name [concat $rtl_sources {scene.svh}] {
 
 # use a unique disk-backed project; never overwrite an existing project.
 set sim_project_dir [file join $root build "xsim_ddr_[clock microseconds]"]
-create_project ddr_sim $sim_project_dir -part xc7s50csga324-1
+create_project ddr_sim $sim_project_dir -part xc7s50csga324-1IL
 set_property include_dirs [list $root] [get_filesets sources_1]
 set_property include_dirs [list $root] [get_filesets sim_1]
 foreach name $rtl_sources {

@@ -1,11 +1,11 @@
-# usage: create a fresh xc7s50csga324-1 project, import hdmi_tx_0.xci,
+# usage: create a fresh xc7s50csga324-1IL project, import hdmi_tx_0.xci,
 # set renderer_kind cpu or hardware, then source this script.
 set root [file dirname [file normalize [info script]]]
 if {![info exists renderer_kind] || $renderer_kind ni {cpu hardware}} {
     error "set renderer_kind to cpu or hardware before sourcing"
 }
-if {[get_projects -quiet] eq "" || [get_property PART [current_project]] ne "xc7s50csga324-1"} {
-    error "create a fresh xc7s50csga324-1 project first"
+if {[get_projects -quiet] eq "" || ![string equal -nocase [get_property PART [current_project]] "xc7s50csga324-1IL"]} {
+    error "create a fresh xc7s50csga324-1IL project first"
 }
 if {[llength [get_ips -quiet hdmi_tx_0]] != 1} {
     error "import the working hdmi_tx_0.xci and its ip repository first"
@@ -15,10 +15,13 @@ if {![file exists $vendor]} { error "run python prepare_urbana_ddr.py first" }
 set handle [open $vendor r]
 set source_text [read $handle]
 close $handle
-# adapt only the tool-version guard and installed ip versions. mig timings,
+# adapt the tool version, ip versions and fpga target. mig memory timings,
 # voltage and pins stay exactly as supplied by the board manufacturer.
 set replacements [list {set scripts_vivado_version 2022.1} {set scripts_vivado_version [version -short]} \
-    {set script_folder [_tcl::get_script_folder]} "set script_folder [list [file dirname $vendor]]"]
+    {set script_folder [_tcl::get_script_folder]} "set script_folder [list [file dirname $vendor]]" \
+    {xc7s50csga324-1} {xc7s50csga324-1IL} \
+    {<TargetFPGA>xc7s50-csga324/-1</TargetFPGA>} {<TargetFPGA>xc7s50-csga324/-1IL</TargetFPGA>} \
+    {<selected>7s/xc7s25-csga324</selected>} {<selected>7s/xc7s50-csga324</selected>}]
 foreach old [lsort -unique [regexp -all -inline {xilinx\.com:ip:[a-zA-Z0-9_]+:[0-9.]+} $source_text]] {
     set prefix [join [lrange [split $old :] 0 2] :]
     set available [lsort -dictionary [get_ipdefs -all -quiet ${prefix}:*]]
@@ -32,7 +35,7 @@ try {
     cd $previous_directory
 }
 if {[get_bd_cells -quiet mig_7series_0] eq ""} { error "vendor ddr import failed" }
-foreach name {rasterizer.sv framebuffer.sv urbana.sv scanout.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout_status.sv} {
+foreach name {rasterizer.sv framebuffer.sv urbana.sv scanout.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout_status.sv bd_wrappers.v} {
     add_files -norecurse [file join $root $name]
 }
 set_property include_dirs [list $root] [get_filesets sources_1]
@@ -45,7 +48,7 @@ if {[get_ips -quiet clk_wiz_0] eq ""} {
 }
 generate_target all [get_ips {clk_wiz_0 hdmi_tx_0}]
 update_compile_order -fileset sources_1
-create_bd_cell -type module -reference urbana_video video
+create_bd_cell -type module -reference urbana_video_bd video
 connect_bd_net [get_bd_pins clk_wiz_1/clk_out1] [get_bd_pins video/Clk]
 connect_bd_net [get_bd_ports sys_rst] [get_bd_pins video/reset_rtl_0]
 foreach port {hdmi_tmds_clk_p hdmi_tmds_clk_n hdmi_tmds_data_p hdmi_tmds_data_n} {
@@ -65,7 +68,7 @@ connect_bd_net [get_bd_pins clk_wiz_1/clk_out1] [get_bd_pins axi_gpio_0/s_axi_ac
 connect_bd_net [get_bd_pins rst_clk_wiz_1_100M/peripheral_aresetn] [get_bd_pins axi_gpio_0/s_axi_aresetn]
 assign_bd_address -offset 0x40000000 -range 64K [get_bd_addr_segs axi_gpio_0/S_AXI/Reg]
 if {$renderer_kind eq "hardware"} {
-    create_bd_cell -type module -reference ddr_gpu_framebuffer fb
+    create_bd_cell -type module -reference ddr_gpu_framebuffer_bd fb
     connect_bd_net [get_bd_pins clk_wiz_1/clk_out1] [get_bd_pins fb/clk]
     connect_bd_net [get_bd_pins rst_clk_wiz_1_100M/peripheral_reset] [get_bd_pins fb/reset]
     connect_bd_net [get_bd_pins axi_gpio_0/gpio_io_o] [get_bd_pins fb/enable]
@@ -78,8 +81,8 @@ if {$renderer_kind eq "hardware"} {
     }
     # hardware metrics remain internal for simulation or optional ila inspection.
 } else {
-    create_bd_cell -type module -reference cpu_framebuffer fb
-    create_bd_cell -type module -reference scanout_status status_sync
+    create_bd_cell -type module -reference cpu_framebuffer_bd fb
+    create_bd_cell -type module -reference scanout_status_bd status_sync
     create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_1
     set_property -dict [list CONFIG.C_GPIO_WIDTH {1} CONFIG.C_ALL_INPUTS {1}] [get_bd_cells axi_gpio_1]
     create_bd_cell -type ip -vlnv xilinx.com:ip:axi_timer:2.0 axi_timer_0

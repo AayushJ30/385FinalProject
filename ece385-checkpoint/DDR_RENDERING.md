@@ -118,11 +118,13 @@ MicroBlaze, SmartConnect and UART:
 
 Run `python prepare_urbana_ddr.py` to download that example into `build/vendor`.
 The download is preserved unmodified and its SHA-256 is recorded. The integration
-script adapts its 2022.1 version guard and IP versions to the installed catalog;
-it does not change the vendor MIG pin/timing/voltage configuration. This is not
+script adapts its 2022.1 version guard, IP versions, and FPGA target to
+`xc7s50csga324-1IL`; it does not change the vendor MIG pin/timing/voltage
+configuration. Plain Verilog boundaries in `bd_wrappers.v` expose the existing
+SystemVerilog modules to the block design without changing their logic. This is not
 a guarantee that every IP parameter migrates successfully in Vivado 2025.2.
 
-Create **two separate fresh projects**, each targeting `xc7s50csga324-1`:
+Create **two separate fresh projects**, each targeting `xc7s50csga324-1IL`:
 
 1. Import the already working `hdmi_tx_0.xci` and its IP repository. Its ports must
    match `urbana_video` (4-bit RGB). Do not import the old board top constraints.
