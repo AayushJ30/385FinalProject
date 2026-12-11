@@ -85,7 +85,7 @@ int main(void)
 
     for (int i = 0; i < SCENE7_COUNT; ++i) {
         uint64_t triangle_start = monotonic_ns();
-        Triangle triangle = scene7[i];
+        Triangle triangle = scene7_triangle_for_frame(0, i);
         stats[i] = rasterize(&triangle, framebuffer);
         triangle_ns[i] = monotonic_ns() - triangle_start;
     }
@@ -93,15 +93,16 @@ int main(void)
 
     uint32_t nonzero;
     uint32_t checksum = framebuffer_checksum(framebuffer, &nonzero);
-    int correct = nonzero == SCENE7_EXPECTED_NONZERO &&
-                  checksum == SCENE7_EXPECTED_CHECKSUM;
+    int correct = nonzero == scene7_expected_nonzero[0] &&
+                  checksum == scene7_expected_checksum[0];
 
     printf("CPU seven-triangle software rasterizer\n");
     printf("framebuffer=%dx%d bytes=%d\n", WIDTH, HEIGHT, PIXELS);
 
     for (int i = 0; i < SCENE7_COUNT; ++i) {
+        Triangle triangle = scene7_triangle_for_frame(0, i);
         int left, top, right, bottom;
-        triangle_bounds(&scene7[i], &left, &top, &right, &bottom);
+        triangle_bounds(&triangle, &left, &top, &right, &bottom);
         int tested = right >= left && bottom >= top
                          ? (right - left + 1) * (bottom - top + 1)
                          : 0;
@@ -125,8 +126,9 @@ int main(void)
            (unsigned long long)(render_end - render_start));
     printf("nonzero=%u checksum=0x%08x expected_nonzero=%u "
            "expected_checksum=0x%08x\n",
-           (unsigned)nonzero, (unsigned)checksum,
-           SCENE7_EXPECTED_NONZERO, (unsigned)SCENE7_EXPECTED_CHECKSUM);
+               (unsigned)nonzero, (unsigned)checksum,
+               (unsigned)scene7_expected_nonzero[0],
+               (unsigned)scene7_expected_checksum[0]);
     printf("correctness=%s\n", correct ? "PASS" : "FAIL");
 
     return correct ? 0 : 1;

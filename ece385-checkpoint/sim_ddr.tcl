@@ -1,0 +1,15 @@
+# run from vivado after generating the fixture with test_scene_asset.py.
+set root [file dirname [file normalize [info script]]]
+set fixture [file join $root build fixture]
+if {![file exists $fixture/scene_asset.hex]} {
+    error "run python test_scene_asset.py --fixture-only build/fixture first"
+}
+create_project -in_memory -part xc7s50csga324-1
+set_property include_dirs [list $root] [get_filesets sources_1]
+foreach name {rasterizer.sv framebuffer.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout.sv ddr_scene_tb.sv} {
+    add_files [file join $root $name]
+}
+set_property top ddr_scene_tb [get_filesets sim_1]
+set_property xsim.simulate.xsim.more_options "-testplusarg ASSET=$fixture/scene_asset.hex -testplusarg PIXELS=$fixture/pixels.hex -testplusarg STATS=$fixture/stats.hex" [get_filesets sim_1]
+set_property xsim.simulate.runtime all [get_filesets sim_1]
+launch_simulation

@@ -21,7 +21,7 @@ def main():
             "iverilog", "-Wall", "-g2012", "-I", str(ROOT),
             "-s", "tb", "-o", str(executable),
             "rasterizer.sv", "framebuffer.sv", "scanout.sv",
-            "seven_triangle_tb.sv",
+            "seven_triangle_tb.sv", "sim/xpm_memory_sdpram_model.sv",
         )
         # execute the compiled simulation and show its display output.
         run("vvp", str(executable))

@@ -43,8 +43,10 @@ module scanout (
                 x <= 0;
                 if (y == 524) begin
                     y <= 0;
-                    show_frame <= ready_sync;
-                    if (frame_done_sync != frame_done_seen) begin
+                    // ready and completion cross separately. expose the first
+                    // image only when both have arrived and its bank is selected.
+                    if (ready_sync && frame_done_sync != frame_done_seen) begin
+                        show_frame <= 1'b1;
                         frame_done_seen <= frame_done_sync;
                         scan_buffer_select <= ~scan_buffer_select;
                         swap_ack_toggle <= ~swap_ack_toggle;

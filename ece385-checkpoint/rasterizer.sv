@@ -5,6 +5,7 @@ module rasterizer (
     input logic signed [15:0] x0, y0, x1, y1, x2, y2,
     input logic [7:0] color,
     output logic busy, done, wr,
+    output wire candidate_valid,
     output logic [16:0] addr,
     output logic [7:0] pixel
 );
@@ -56,6 +57,7 @@ module rasterizer (
     // busy is high in setup and walk. wr is high when the current pixel center
     // passes all three edge tests.
     assign busy = state != IDLE;
+    assign candidate_valid = state == WALK;
     assign wr = state == WALK &&
         (negative ? e[0] <= 0 && e[1] <= 0 && e[2] <= 0
                   : e[0] >= 0 && e[1] >= 0 && e[2] >= 0);

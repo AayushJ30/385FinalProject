@@ -1,5 +1,11 @@
 # ECE 385 first checkpoint
 
+The new DDR triangle-stream CPU/hardware renderer is documented in
+[DDR_RENDERING.md](DDR_RENDERING.md). It accepts full per-frame triangle lists,
+shares the same packed double-buffer memory on both builds, and includes XSim
+tests and Vivado/JTAG integration scripts. The instructions below describe the
+preserved seven-triangle BRAM demo.
+
 Run `python3 generate.py` after editing the six coordinates and RGB332 color in
 `scene.txt`. Coordinates are signed 14-bit raw values with four fractional bits,
 sign-extended to 16 bits. Pixels are sampled at their centers. Each rasterizer
@@ -36,6 +42,11 @@ clear time, total CPU render time, a checksum, and correctness. Its timed
 interval starts before the clear and ends after the final software rasterizer
 write; HDMI and scanout are not involved.
 
+The shared four-frame CPU animation can be checked with
+`python3 test_cpu_animation.py`. It renders all four translated frames into
+alternating host-side buffers and verifies each frame checksum and triangle
+statistics.
+
 ## GPU board
 
 In Vivado, target xc7s50csga324-1 and add rasterizer.sv, framebuffer.sv,
@@ -58,35 +69,44 @@ and timer at 100 MHz, use little endian, and place the framebuffer in
 uncacheable peripheral space. Add the same HDL and clock/HDMI IP, using
 urbana_video and cpu_framebuffer as module references in the block design.
 Wire the video module to the board clock, active-high button reset and HDMI.
-Wire pixel_clk, scan_addr and scan_pixel between the video and framebuffer
-modules. Tie ready to a single 1-bit AXI GPIO output that defaults to zero.
-For the single-buffered cpu path, tie urbana_video.frame_done_toggle low and
-leave urbana_video.scan_buffer_select and urbana_video.swap_ack_toggle unused.
+Wire pixel_clk, scan_addr, scan_buffer_select, and scan_pixel between the
+video and framebuffer modules. The cpu framebuffer contains two packed
+320x240 buffers, so its bram_addr port is 18 bits and the AXI BRAM Controller
+must use a 256 KiB aligned address window.
+
+Use one AXI GPIO output for the cpu control bits and one AXI GPIO input for
+scanout status. Control bit 0 is ready and control bit 1 is
+frame_done_toggle. Status bit 0 is swap_ack_toggle. The MicroBlaze renders
+into buffer one first, waits for the vblank swap acknowledgment, and then
+alternates buffers. The cpu and hardware paths therefore use the same
+front-buffer/back-buffer protocol.
 The video module's render_reset output may be left open.
 
-Add a 32-bit, single-port AXI BRAM Controller with ECC disabled and a
-128 KiB aligned address window. Wire native clock, enable, byte address
-(bits 16:0), byte enables, write data and read data to the cpu_framebuffer
-bram_* ports. Add an AXI Timer and connect both peripherals and the GPIO
-to the processor data interconnect and reset controller. Merge the HDMI
-pin constraints into the existing XDC, preserving its UART/reset circuitry.
+Add a 32-bit AXI BRAM Controller with ECC disabled and a 256 KiB aligned
+address window. Wire native clock, enable, byte address (bits 17:0), byte
+enables, write data and read data to the cpu_framebuffer bram_* ports. Add an
+AXI Timer and connect the BRAM controller, both GPIOs, and the timer to the
+processor data interconnect and reset controller. Merge the HDMI pin
+constraints into the existing XDC, preserving its UART/reset circuitry.
 Validate, build, and export the XSA including bitstream.
 
 Build raster.c and microblaze_main.c with the Vitis standalone BSP and its
 platform.c/platform.h at -O2. Include raster.h and scene7.h. Replace any
-template main. Override FRAMEBUFFER_BASE, TIMER_BASE and READY_BASE if the
-xparameters.h names differ. Program the FPGA and run the ELF with the UART
-open. The CPU harness renders the same seven triangles as the hardware scene
-and prints per-triangle tested/covered pixels and cycles, clear cycles, total
-render cycles and microseconds, a framebuffer checksum, and a PASS/FAIL
-correctness result. The timer starts before scene processing and framebuffer
-clearing and stops after the final triangle; scanout handoff and UART output
-are outside the timed region. At 100 MHz, elapsed microseconds are cycles
-divided by 100.
+template main. Override FRAMEBUFFER_BASE, TIMER_BASE, READY_BASE, and
+STATUS_BASE if the xparameters.h names differ. Program the FPGA and run the
+ELF with the UART open. The CPU harness renders the same four translated
+frames as the hardware scene and prints per-triangle tested/covered pixels,
+clear cycles, total render cycles and microseconds, a framebuffer checksum,
+and a correctness result. The timer starts before framebuffer clearing and
+stops after the final triangle write; checksum calculation, vblank waiting,
+buffer swapping, and UART output are outside the timed interval. At 100 MHz,
+elapsed microseconds are cycles divided by 100.
 
-The hardware animation stores two 320x240 RGB332 frames and displays them at 2x
-scale. The CPU path remains single-buffered and unchanged. The hardware render
-clock never writes the buffer selected by scanout, and the frame-complete and
-swap-acknowledgment toggles cross between the render and pixel clock domains.
+Both board paths store two 320x240 RGB332 frames and display them at 2x scale.
+The hardware render clock never writes the buffer selected by scanout. The
+MicroBlaze writes the opposite buffer through AXI and waits for the same
+frame-complete and swap-acknowledgment protocol. The hardware toggles cross
+between render and pixel clock domains; the CPU observes the acknowledgment
+through its AXI GPIO status input.
 FPGA timing, physical HDMI output and MicroBlaze measurements require the lab
 setup.

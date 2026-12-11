@@ -37,6 +37,7 @@ with tempfile.TemporaryDirectory() as work:
     logic [7:0] color,pixel;
     logic busy,done,wr;
     logic [16:0] addr;
+    wire candidate_valid;
     rasterizer dut (.*);
     logic [7:0] actual[0:76799], expected[0:76799];
     task automatic check(input int a,b,c,d,e,f,g,tested,covered,input string expected_path);

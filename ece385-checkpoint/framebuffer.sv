@@ -220,28 +220,44 @@ endmodule
 module cpu_framebuffer (
     // this version exposes the framebuffer through a 32-bit axi bram
     // controller interface for the microblaze software rasterizer.
-    input logic bram_clk, bram_en,
-    input logic [16:0] bram_addr,
+    (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA CLK" *)
+    input logic bram_clk,
+    (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA EN" *)
+    input logic bram_en,
+    (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA ADDR" *)
+    (* X_INTERFACE_PARAMETER = "MEM_SIZE 262144, MEM_WIDTH 32, MEM_ECC NONE, MASTER_TYPE OTHER, READ_LATENCY 1" *)
+    input logic [17:0] bram_addr,
+    (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA WE" *)
     input logic [3:0] bram_we,
+    (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA DIN" *)
     input logic [31:0] bram_wrdata,
+    (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA DOUT" *)
     output logic [31:0] bram_rddata,
     input logic pixel_clk,
     input logic [16:0] scan_addr,
+    input logic scan_buffer_select,
     output logic [7:0] scan_pixel
 );
-    // four rgb332 pixels are packed into each 32-bit cpu word.
-    (* ram_style = "block" *) logic [31:0] memory[0:19199];
+    localparam integer WORDS_PER_BUFFER = 19200;
+    localparam integer TOTAL_WORDS = 2 * WORDS_PER_BUFFER;
+
+    // four rgb332 pixels are packed into each 32-bit cpu word. the two
+    // contiguous regions implement the same two-buffer layout as the gpu.
+    (* ram_style = "block" *) logic [31:0] memory[0:TOTAL_WORDS-1];
 
     // the cpu presents byte addresses, while the memory array is indexed by
     // 32-bit words.
-    wire [14:0] word_addr = bram_addr[16:2];
+    wire [15:0] word_addr = bram_addr[17:2];
+    wire [15:0] scan_word_addr = scan_buffer_select
+                               ? WORDS_PER_BUFFER + scan_addr[16:2]
+                               : scan_addr[16:2];
     logic [31:0] scan_word;
     logic [1:0] scan_lane;
 
     // service cpu reads and byte-enabled writes on the axi/bram clock.
     always_ff @(posedge bram_clk)
         if (bram_en) begin
-            if (word_addr < 19200) begin
+            if (word_addr < TOTAL_WORDS) begin
                 for (int lane = 0; lane < 4; ++lane)
                     if (bram_we[lane])
                         memory[word_addr][8*lane +: 8] <= bram_wrdata[8*lane +: 8];
@@ -251,7 +267,7 @@ module cpu_framebuffer (
 
     // read one packed word and remember which byte the scanout requested.
     always_ff @(posedge pixel_clk) begin
-        scan_word <= memory[scan_addr[16:2]];
+        scan_word <= memory[scan_word_addr];
         scan_lane <= scan_addr[1:0];
     end
     // select the requested rgb332 byte from the packed scanout word.
