@@ -28,7 +28,7 @@ module scene_stream_renderer #(
         DIRECTORY_REQ, DIRECTORY, TRI_REQ, TRIANGLE, LAUNCH, DRAW,
         ADVANCE, COMPLETE, WAIT_SWAP, FAILED} State;
     State state;
-    logic [31:0] frames, asset_bytes, triangle_offset, triangle_index;
+    logic [31:0] frames, asset_bytes, triangle_index;
     wire [31:0] asset_base = active_video ? VIDEO2_BASE : ASSET_BASE;
     wire [31:0] asset_capacity = active_video ? VIDEO2_CAPACITY : ASSET_CAPACITY;
     logic [16:0] clear_addr;
@@ -81,7 +81,7 @@ module scene_stream_renderer #(
             tested_pixels <= 0; covered_pixels <= 0; triangle_count <= 0;
             expected_checksum <= 0; expected_nonzero <= 0;
             cycles <= 0; wait_cycles <= 0; clear_addr <= 0;
-            frames <= 0; asset_bytes <= 0; triangle_offset <= 0;
+            frames <= 0; asset_bytes <= 0;
             triangle_index <= 0; triangle <= 0; request_addr <= ASSET_BASE;
         end else begin
             if (state >= CLEAR && state <= COMPLETE) cycles <= cycles + 1;
@@ -109,7 +109,7 @@ module scene_stream_renderer #(
                         field1 > (asset_bytes-field0)/16) begin
                         error <= 1; state <= FAILED;
                     end else begin
-                        triangle_offset <= field0; triangle_count <= field1;
+                        triangle_count <= field1;
                         expected_checksum <= field2; expected_nonzero <= field3;
                         request_addr <= asset_base + field0;
                         if (field1 == 0) state <= COMPLETE;
@@ -131,7 +131,7 @@ module scene_stream_renderer #(
                 ADVANCE: if (triangle_index + 1 == triangle_count) state <= COMPLETE;
                     else begin
                         triangle_index <= triangle_index + 1;
-                        request_addr <= asset_base + triangle_offset + (triangle_index+1)*16;
+                        request_addr <= request_addr + 16;
                         state <= TRI_REQ;
                     end
                 COMPLETE: begin
