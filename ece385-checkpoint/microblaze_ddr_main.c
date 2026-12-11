@@ -51,6 +51,14 @@ static void print_u64(uint64_t value)
     xil_printf("%s", text + n);
 }
 
+#ifdef DDR_HW_LOADER
+static uint32_t hardware_stat(uint32_t select)
+{
+    XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1u | (select << 1));
+    return XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+}
+#endif
+
 int main(void)
 {
     init_platform();
@@ -88,19 +96,12 @@ int main(void)
         } while ((status >> 31) == previous_done);
         previous_done = status >> 31;
         uint32_t frame = status & 0x7fffffffu;
-        uint32_t tested, covered, render_low, render_high, wait_low, wait_high;
-        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (1u << 1));
-        tested = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
-        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (2u << 1));
-        covered = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
-        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (3u << 1));
-        render_low = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
-        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (4u << 1));
-        render_high = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
-        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (5u << 1));
-        wait_low = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
-        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (6u << 1));
-        wait_high = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        uint32_t tested = hardware_stat(1);
+        uint32_t covered = hardware_stat(2);
+        uint32_t render_low = hardware_stat(3);
+        uint32_t render_high = hardware_stat(4);
+        uint32_t wait_low = hardware_stat(5);
+        uint32_t wait_high = hardware_stat(6);
         uint64_t render = ((uint64_t)render_high << 32) | render_low;
         uint64_t wait = ((uint64_t)wait_high << 32) | wait_low;
         xil_printf("hw frame=%u tested=%u covered=%u writes=%u render_cycles=", (unsigned)frame,

@@ -24,8 +24,6 @@ module gpu_framebuffer (
     // each buffer stores one 320 by 240 rgb332 frame. the scanout reads one
     // buffer while the rasterizer clears or writes the other buffer.
     logic [7:0] memory0_scan_pixel, memory1_scan_pixel;
-    logic memory0_sbiterr, memory0_dbiterr;
-    logic memory1_sbiterr, memory1_dbiterr;
 
     // keep simulation-visible mirrors for the framebuffer testbench. synthesis
     // ignores these mirrors; the xpm instances below implement the real bram.
@@ -102,8 +100,8 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
         .sleep(1'b0),
         .injectsbiterra(1'b0),
         .injectdbiterra(1'b0),
-        .sbiterrb(memory0_sbiterr),
-        .dbiterrb(memory0_dbiterr)
+        .sbiterrb(),
+        .dbiterrb()
     );
 
     xpm_memory_sdpram #(
@@ -143,8 +141,8 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
         .sleep(1'b0),
         .injectsbiterra(1'b0),
         .injectdbiterra(1'b0),
-        .sbiterrb(memory1_sbiterr),
-        .dbiterrb(memory1_dbiterr)
+        .sbiterrb(),
+        .dbiterrb()
     );
 
     assign scan_pixel = scan_buffer_select ? memory1_scan_pixel : memory0_scan_pixel;

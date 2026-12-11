@@ -15,7 +15,7 @@ module video_selector (
             case (buttons_sync)
                 2'b01: requested_video <= 0;
                 2'b10: requested_video <= 1;
-                default: requested_video <= requested_video;
+                default: ;
             endcase
         end
     end
