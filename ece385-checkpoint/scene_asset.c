@@ -2,12 +2,14 @@
 
 uint32_t scene_u32(const volatile uint8_t *p)
 {
+    /* ddr assets are little endian even when the cpu is configured differently. */
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
            (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 int scene_open(SceneAsset *s, const volatile void *data, size_t capacity)
 {
+    /* only keep the pointer after the fixed header has passed its basic checks. */
     const volatile uint8_t *p = data;
     if (capacity < SCENE_HEADER_BYTES || scene_u32(p) != SCENE_MAGIC)
         return 0;
@@ -60,6 +62,7 @@ void video_next(VideoPlayback *playback, uint32_t requested, uint32_t frame_coun
 int scene_triangle(const SceneAsset *s, const SceneFrame *f,
                    uint32_t index, Triangle *t, int *active)
 {
+    /* records are decoded directly from ddr so no whole-frame copy is needed. */
     if (index >= f->count) return 0;
     const volatile uint8_t *p = s->data + f->offset + index * SCENE_RECORD_BYTES;
     for (int i = 0; i < 3; ++i) {

@@ -74,8 +74,6 @@ disk-backed project under
 creating the project, quotes simulator paths, and disables all-signal waveform
 logging. Close any existing project before sourcing it. Use only the four-frame
 fixture in `build/fixture`, not the full asset in `build/scene`.
-`python test_sim_ddr_script.py` checks launch-script control flow using Tcl stubs;
-it does not validate Vivado commands or XSim's command-line parsing.
 
 The test uses actual 800x525 frame
 boundaries with independent render/pixel clocks (100 MHz render, accelerated
@@ -92,10 +90,9 @@ With Icarus installed, `python test_scene_asset.py` additionally runs reset duri
 rendering and seven fault cases: header, bounds, coordinates, AXI response,
 early RLAST, timeout and unsupported flags. `--cpu-only` performs complete pixel
 and statistic comparisons, repeated buffer reuse and malformed-asset tests.
-The existing `test.py`, `test_cpu.py` and `test_cpu_animation.py` are retained.
 `python test_scene_asset.py --stress` runs 1,000-record RTL frames and crosses
-4 KiB address boundaries. The legacy `test_tree.py` uses a test-only behavioral
-XPM model under Icarus; Vivado continues using the actual XPM library. Never add
+4 KiB address boundaries. The old checkpoint tree test is no longer part of the
+active DDR workflow. Never add
 `sim/xpm_memory_sdpram_model.sv` to a Vivado project.
 
 For the full host benchmark:
@@ -108,8 +105,6 @@ python test_scene_asset.py --asset-dir build/scene
 
 Host nanoseconds are not MicroBlaze measurements. Only board UART measurements
 represent software performance on the FPGA.
-`python check_board_tools.py` checks board application syntax using declaration
-stubs and Tcl lexical completeness; it does not replace a real Vitis/Vivado build.
 
 ## Asset format and memory map
 
@@ -178,18 +173,16 @@ Create **two separate fresh projects**, each targeting `xc7s50csga324-1IL`:
 
 1. Import the already working `hdmi_tx_0.xci` and its IP repository. Its ports must
    match `urbana_video` (4-bit RGB). Do not import the old board top constraints.
-2. In the Tcl console set `renderer_kind` to `hardware` or `cpu`, then source
-   `create_ddr_design.tcl` using its absolute path. The script adds the video
-   clock wizard, renderer/CPU framebuffer, control GPIO and CPU timer/status.
-3. The new top is **`bd_wrapper`**, generated from block design `bd`. The DDR
+2. Open the supplied CPU or hardware block design. It contains the video clock,
+   renderer/CPU framebuffer, control GPIO, and CPU timer/status connections.
+3. The top is **`bd_wrapper`**, generated from the supplied block design. The DDR
    top has DDR/UART ports as well as HDMI; the old `gpu_top` remains the BRAM demo.
 4. Validate the design, run synthesis/implementation, inspect BRAM/LUT utilization
    and timing, then export the XSA with bitstream. Verify DDR calibration and the
    Vitis memory-test application before attempting animation. Run the memory test
    before loading the asset, because it overwrites DDR.
 
-The integration script and physical DDR bring-up require Vivado and a board;
-they have not been validated by an implementation run in this workspace.
+The physical DDR bring-up requires Vivado and a board.
 
 Hardware data path: SmartConnect converts the 32-bit read-only AXI master to the
 vendor MIG's 64-bit bus and handles the 100 MHz/render to MIG clock crossing.
@@ -221,7 +214,7 @@ if ready and completion arrive in different synchronization cycles.
 
 Use the standalone BSP and build `microblaze_ddr_main.c`, `scene_asset.c`,
 `raster.c`, and the BSP's `platform.c` with `-O2`; include `scene_asset.h`,
-`raster.h`, and `scene.h`. Exclude the old `microblaze_main.c` from this app.
+`raster.h`, and `scene.h`.
 
 - CPU build: no extra define. It renders every frame and reports UART metrics.
 - Hardware loader build: define `DDR_HW_LOADER`. It checks both assets and
@@ -261,8 +254,8 @@ application. The
 hardware enable remains zero until the loader executes. Always reset the whole
 design before restarting an app so CPU and scanout buffer ownership agree.
 The loader accepts decimal or hexadecimal `mrd -value` output. After loading,
-switch with BTN1/BTN2 without reset or another download. `load_scene.tcl` remains
-available for older single-asset builds; it is insufficient for these new apps.
+switch with BTN1/BTN2 without reset or another download. `load_videos.tcl` is the
+runtime loader for the two current assets.
 
 ## Timing interpretation
 

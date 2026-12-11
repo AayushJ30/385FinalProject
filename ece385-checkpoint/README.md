@@ -8,46 +8,21 @@ preserved seven-triangle BRAM demo. The DDR builds now support BTN1/BTN2 video
 selection on both boards; see the linked guide for rebuilding, `load_videos.tcl`,
 and the `sim_videos.tcl` switching regression.
 
-Run `python3 generate.py` after editing the six coordinates and RGB332 color in
-`scene.txt`. Coordinates are signed 14-bit raw values with four fractional bits,
-sign-extended to 16 bits. Pixels are sampled at their centers. Each rasterizer
-accepts both windings and includes points on the triangle boundary.
+Run `python3 test.py` with a C compiler, Icarus Verilog and Python 3. It checks
+the software and RTL rasterizer against independent pixel references, including
+both windings, clipping, degenerates, and fixed-point edge cases.
 
-Run `python3 test.py` with a C compiler, Icarus Verilog and Python 3. Nine
-single-triangle cases are checked against an independent Python reference. The
-default scene tests 42,716 pixels and covers 19,660 pixels. The RTL spends
-42,717 clocks between accepting start and asserting done.
+The current CPU/DDR path is tested with `python3 test_scene_asset.py --cpu-only`.
+It renders complete scene assets in software, checks every framebuffer pixel and
+statistics, and verifies malformed assets are rejected. The full RTL regression
+also checks the DDR reader, double-buffered framebuffer, scanout, reset handling,
+AXI faults, and the 1,000-triangle stress case.
 
-On this checkpoint1 branch, `generate.py` remains the original single-triangle
-generator. Do not run it when using the tree scene; the seven-triangle sources
-are `scene.svh` for hardware and `scene7.h` for MicroBlaze.
-
-The checkpoint1 hardware animation can be tested with `python3 test_tree.py`.
-This compiles `seven_triangle_tb.sv`, `scanout.sv`, the rasterizer, and the
-double-buffered `gpu_framebuffer`. It checks each standalone rasterizer
-invocation and then checks five displayed frames in the sequence 0, 1, 2, 3, 0.
-The frames translate the tree by -24, -8, +8, and +24 pixels while keeping the
-ground fixed. The test reports clear cycles, per-triangle tested/covered/write
-counts, render cycles, display-wait cycles, buffer swaps, checksums, and frame
-correctness. It also fails if the renderer writes the front buffer selected by
-scanout. The same sources can be added to Vivado simulation with `tb` as the
-simulation top; `$display` output appears in the XSim Tcl console. Render time
-starts at the first clear write and ends at the final triangle write. The wait
-for the HDMI frame boundary is reported separately and is not part of render
-time.
-
-The CPU-only seven-triangle test can be run with `python3 test_cpu.py`. It
-compiles the real `raster.c` together with `cpu_benchmark.c`, so it does not
-require Vivado or a Verilog simulator. It reports each triangle's bounding box,
-tested pixels, covered pixels/writes, and elapsed time, followed by framebuffer
-clear time, total CPU render time, a checksum, and correctness. Its timed
-interval starts before the clear and ends after the final software rasterizer
-write; HDMI and scanout are not involved.
-
-The shared four-frame CPU animation can be checked with
-`python3 test_cpu_animation.py`. It renders all four translated frames into
-alternating host-side buffers and verifies each frame checksum and triangle
-statistics.
+The dual-video path is tested with `python3 test_video_switch.py`. It checks
+BTN1/BTN2 selection, frame-zero restart, held and simultaneous requests, active
+DDR-slot reads, buffer ownership, and complete displayed images. Use
+`python3 test_video_switch.py --cpu-only` when only the host CPU checks are
+available.
 
 ## GPU board
 
@@ -66,10 +41,10 @@ tree translation after reset.
 
 ## MicroBlaze board
 
-Start with the course MicroBlaze UART project. Keep the CPU, AXI peripherals
-and timer at 100 MHz, use little endian, and place the framebuffer in
-uncacheable peripheral space. Add the same HDL and clock/HDMI IP, using
-urbana_video and cpu_framebuffer as module references in the block design.
+Start with the supplied CPU block design. Keep the CPU, AXI peripherals and
+timer at 100 MHz, use little endian, and place the framebuffer in uncacheable
+peripheral space. The block design uses urbana_video and cpu_framebuffer as
+module references.
 Wire the video module to the board clock, active-high button reset and HDMI.
 Wire pixel_clk, scan_addr, scan_buffer_select, and scan_pixel between the
 video and framebuffer modules. The cpu framebuffer contains two packed
@@ -92,17 +67,12 @@ processor data interconnect and reset controller. Merge the HDMI pin
 constraints into the existing XDC, preserving its UART/reset circuitry.
 Validate, build, and export the XSA including bitstream.
 
-Build raster.c and microblaze_main.c with the Vitis standalone BSP and its
-platform.c/platform.h at -O2. Include raster.h and scene7.h. Replace any
-template main. Override FRAMEBUFFER_BASE, TIMER_BASE, READY_BASE, and
-STATUS_BASE if the xparameters.h names differ. Program the FPGA and run the
-ELF with the UART open. The CPU harness renders the same four translated
-frames as the hardware scene and prints per-triangle tested/covered pixels,
-clear cycles, total render cycles and microseconds, a framebuffer checksum,
-and a correctness result. The timer starts before framebuffer clearing and
-stops after the final triangle write; checksum calculation, vblank waiting,
-buffer swapping, and UART output are outside the timed interval. At 100 MHz,
-elapsed microseconds are cycles divided by 100.
+Build `microblaze_ddr_main.c`, `scene_asset.c`, and `raster.c` with the Vitis
+standalone BSP and its platform files at `-O2`. Include `raster.h`,
+`scene.h`, and `scene_asset.h`. Do not define `DDR_HW_LOADER` for the CPU
+application. Program the FPGA and run the ELF with the UART open. The CPU
+renders each asset frame in software and reports tested/covered pixels, clear
+cycles, render cycles and microseconds, framebuffer checksums, and correctness.
 
 Both board paths store two 320x240 RGB332 frames and display them at 2x scale.
 The hardware render clock never writes the buffer selected by scanout. The

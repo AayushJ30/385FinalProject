@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory() as work:
     lib = CDLL(str(work / "raster.so"))
     lib.rasterize.argtypes = [POINTER(Triangle), POINTER(c_uint8)]
     lib.rasterize.restype = Stats
-    scene = tuple(map(int, Path("scene.txt").read_text().split()))
+    # keep the small unit-test triangle here so this test has no scene-file dependency.
+    scene = (640, 480, 4400, 960, 2240, 3360, 62)
     cases = [
         scene, (*scene[:2], *scene[4:6], *scene[2:4], scene[6]),
         (-119,-37,365,49,12,301,124), (5000,3720,5300,3710,5136,3900,255),

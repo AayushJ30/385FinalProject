@@ -6,6 +6,7 @@ module urbana_video (
     output logic hdmi_tmds_clk_p, hdmi_tmds_clk_n,
     output logic [2:0] hdmi_tmds_data_p, hdmi_tmds_data_n
 );
+    // pixel timing and render timing are separate clocks from the same wizard.
     wire pclk, sclk, locked;
     wire reset_async = reset_rtl_0 || !locked;
     (* ASYNC_REG = "TRUE" *) logic [1:0] pixel_rst, render_rst;
@@ -61,6 +62,7 @@ module gpu_top (
     output logic hdmi_tmds_clk_p, hdmi_tmds_clk_n,
     output logic [2:0] hdmi_tmds_data_p, hdmi_tmds_data_n
 );
+// this top is kept for the original on-board bram demo.
 wire clk_from_pin, render_clk;
 wire ready, pixel_clk, render_reset;
 wire frame_done_toggle, swap_ack_toggle, scan_buffer_select;
