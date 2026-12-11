@@ -1,9 +1,9 @@
-//selects video based on button input
+// select video from the button input
 module video_selector (
     input logic clk, reset, btn1, btn2,
     output logic requested_video
 );
-    //hope this works
+    // sync button input to the video clock
     (* ASYNC_REG = "TRUE" *) logic [1:0] buttons_meta, buttons_sync;
 
     always_ff @(posedge clk) begin

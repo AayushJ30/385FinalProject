@@ -24,7 +24,7 @@ def fixture(out, stress=False):
     data, metrics = build(frames, out)
     (out/'pixels.hex').write_text(''.join((out/f'frame_{i}.hex').read_text() for i in range(4)))
     (out/'stats.hex').write_text(''.join(f'{m[k]:08x}\n' for m in metrics for k in ('tested','covered')))
-    # pad the simulation memory image to its declared depth to avoid readmemh warnings.
+    # pad the memory image to its full depth. this avoids readmemh warnings
     with (out/'scene_asset.hex').open('a') as f:
         f.write('00000000\n' * (20000-len(data)//4))
     return data, metrics

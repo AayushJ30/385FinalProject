@@ -1,6 +1,6 @@
 module rasterizer (
-    // the rasterizer accepts one fixed-point triangle and emits one pixel
-    // write per clock while walking its clipped bounding box.
+    // take one fixed-point triangle and write one pixel per clock
+    // while walking its clipped box
     input logic clk, reset, start,
     input logic signed [15:0] x0, y0, x1, y1, x2, y2,
     input logic [7:0] color,
@@ -9,16 +9,15 @@ module rasterizer (
     output logic [16:0] addr,
     output logic [7:0] pixel
 );
-    // idle waits for a launch, setup calculates traversal parameters, and
-    // walk tests one pixel position per clock.
+    // idle waits for launch. setup gets the values. walk tests one pixel
+    // each clock
     typedef enum logic [1:0] {IDLE, SETUP, WALK} State;
     State state;
 
-    // vertex coordinates, edge increments, and edge values are held in signed
-    // 32-bit registers so the fixed-point cross products do not overflow.
+    // signed 32-bit registers hold vertices, edge steps, and edge values
     logic signed [31:0] vx[3], vy[3], dx[3], dy[3], row[3], e[3];
 
-    // these integers track the clipped bounding box and current scan position.
+    // these values track the clipped box and current pixel
     int signed left, right, bottom, x, y;
     logic negative;
 
@@ -28,36 +27,36 @@ module rasterizer (
         return m < c ? m : c;
     endfunction
 
-    // return the largest of three signed values.
+    // return the largest of three signed values
     function automatic int signed max3(input int signed a, b, c);
         int signed m;
         m = a > b ? a : b;
         return m > c ? m : c;
     endfunction
 
-    // evaluate the signed edge function at one point.
+    // evaluate the signed edge function at one point
     function automatic int signed edge_at(input int signed ax, ay, bx, by, px, py);
         return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
     endfunction
 
-    // convert fixed-point vertex bounds into integer pixel coordinates.
+    // convert fixed-point bounds to pixel coordinates
     logic signed [31:0] lx, hx, ly, hy;
     assign lx = min3(vx[0],vx[1],vx[2]) >>> 4;
     assign hx = max3(vx[0],vx[1],vx[2]) >>> 4;
     assign ly = min3(vy[0],vy[1],vy[2]) >>> 4;
     assign hy = max3(vy[0],vy[1],vy[2]) >>> 4;
-    // clamp the bounding box to the legal framebuffer dimensions.
+    // limit the box to the framebuffer size
     logic signed [31:0] lo_x, hi_x, lo_y, hi_y;
     assign lo_x = lx < 0 ? 0 : lx;
     assign hi_x = hx > 319 ? 319 : hx;
     assign lo_y = ly < 0 ? 0 : ly;
     assign hi_y = hy > 239 ? 239 : hy;
-    // the sign of the area identifies the triangle winding direction.
+    // area sign tells us the triangle winding
     logic signed [31:0] area;
     assign area = edge_at(vx[0],vy[0],vx[1],vy[1],vx[2],vy[2]);
 
-    // busy is high in setup and walk. wr is high when the current pixel center
-    // passes all three edge tests.
+    // busy is high in setup and walk. wr is high when the pixel passes
+    // all three edge tests
     assign busy = state != IDLE;
     assign candidate_valid = state == WALK;
     assign wr = state == WALK &&
@@ -66,7 +65,7 @@ module rasterizer (
 
     always_ff @(posedge clk) begin
         if (reset) begin
-            // reset returns the unit to idle with inactive outputs.
+            // reset returns to idle and clears the outputs
             state <= IDLE;
             done <= 0;
             addr <= 0;
@@ -75,7 +74,7 @@ module rasterizer (
             done <= 0;
             case (state)
                 IDLE: if (start) begin
-                    // latch the input triangle and its color when launched.
+                    // save the triangle and color on launch
                     vx[0] <= int'(x0); vy[0] <= int'(y0);
                     vx[1] <= int'(x1); vy[1] <= int'(y1);
                     vx[2] <= int'(x2); vy[2] <= int'(y2);
@@ -83,13 +82,11 @@ module rasterizer (
                     state <= SETUP;
                 end
                 SETUP: if (!area || lo_x > hi_x || lo_y > hi_y) begin
-                    // degenerate or fully clipped triangles finish without a
-                    // walk or framebuffer write.
+                    // skip bad or fully clipped triangles
                     done <= 1;
                     state <= IDLE;
                 end else begin
-                    // initialize the bounding box, starting address, winding,
-                    // and edge values at the first pixel center.
+                    // set the box, start address, winding, and edge values
                     left <= lo_x;
                     right <= hi_x;
                     bottom <= hi_y;
@@ -110,8 +107,7 @@ module rasterizer (
                     addr <= addr + 1'b1;
                     for (int i = 0; i < 3; ++i) e[i] <= e[i] + dx[i];
                 end else if (y < bottom) begin
-                    // move to the first pixel of the next row and update the
-                    // edge values by one vertical pixel step.
+                    // move to the next row and update the edge values
                     x <= left;
                     y <= y + 1;
                     addr <= addr + 17'(320 - right + left);
@@ -120,8 +116,7 @@ module rasterizer (
                         e[i] <= row[i] + dy[i];
                     end
                 end else begin
-                    // the final candidate has been presented; pulse done and
-                    // return to idle.
+                    // finish this triangle and return to idle
                     done <= 1;
                     state <= IDLE;
                 end

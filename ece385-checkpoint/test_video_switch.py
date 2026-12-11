@@ -75,7 +75,7 @@ def cpu_checks(out, assets):
 
 
 def loader_checks(out, assets):
-    # execute the real loader with xsct commands replaced by an in-memory board.
+    # run the real loader with xsct commands replaced by a fake board
     setup = r'''
 set video1_file [file join [pwd] video1 scene_asset.bin]
 set video2_file [file join [pwd] video2 scene_asset.bin]
@@ -104,7 +104,7 @@ proc con {} {puts STARTED}
 if {[catch {source [lindex $argv 0]} message]} {puts stderr $message; exit 1}
 '''
     def run(hex_output=False, corrupt_readback=False):
-        # tclsh reads its script from stdin; pass the source filename as a tcl list.
+        # tclsh reads the script from stdin. pass the source file as a tcl list
         script = (f'set argv [list {{{ROOT / "load_videos.tcl"}}}]\n'
                   f'set hex_output {int(hex_output)}\nset corrupt_readback {int(corrupt_readback)}\n' + setup)
         return subprocess.run(['tclsh'], input=script, text=True, cwd=out, capture_output=True)

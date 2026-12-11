@@ -44,7 +44,7 @@ foreach variable {video1_file video2_file application_elf} {
     if {![info exists $variable]} { error "set $variable to an absolute path first" }
 }
 if {![file isfile $application_elf]} { error "missing application elf" }
-# validate both inputs before touching the board or downloading anything.
+# check both inputs before using the board or downloading files
 set header1 [validate_video_file $video1_file 0x02000000]
 set header2 [validate_video_file $video2_file 0x03fffff0]
 set calibrated 0
@@ -58,7 +58,7 @@ for {set attempt 0} {$attempt < 100} {incr attempt} {
     after 100
 }
 if {!$calibrated} { error "ddr scratch test failed; check calibration and selected target" }
-# a reset-stalled processor may reject stop; dow must still succeed before con.
+# a stuck processor may reject stop. dow must still work before con
 catch {stop}
 dow $application_elf
 dow -data $video1_file 0x82000000

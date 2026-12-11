@@ -10,7 +10,7 @@ module scanout (
 );
     logic [9:0] x, y;
 
-    //hope this works
+    // sync swap signals into the scanout clock
     (* ASYNC_REG = "TRUE" *) logic ready_meta, ready_sync;
     (* ASYNC_REG = "TRUE" *) logic frame_done_meta, frame_done_sync;
     logic frame_done_seen;
@@ -46,8 +46,8 @@ module scanout (
                 x <= 0;
                 if (y == 524) begin
                     y <= 0;
-                    // ready and completion cross separately. expose the first
-                    // image only when both have arrived and its bank is selected.
+                    // ready and done cross separately. show the image when both
+                    // arrive and the right bank is selected
                     if (ready_sync && frame_done_sync != frame_done_seen) begin
                         show_frame <= 1'b1;
                         frame_done_seen <= frame_done_sync;

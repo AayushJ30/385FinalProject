@@ -41,13 +41,13 @@ module packed_framebuffer_tb;
     initial begin : tests
         reg [31:0] held;
         integer index;
-        // populate both buffers with distinct words, then verify every cpu read.
+        // fill both buffers with different words. check every cpu read
         for (integer w = 0; w < 38400; w = w + 1)
             access_word(w, 4'hf, 32'h91ab37cd ^ (w * 32'h01030507), 0);
         for (integer w = 0; w < 38400; w = w + 1)
             access_word(w, 0, 0, 1);
 
-        // exercise all byte-enable combinations across bank and buffer boundaries.
+        // test all byte enables across bank and buffer boundaries
         for (integer bank = 0; bank < 38; bank = bank + 1)
             for (integer edge_word = 0; edge_word < 2; edge_word = edge_word + 1) begin
                 index = bank * 1024 + (edge_word ? 1023 : 0);
@@ -69,7 +69,7 @@ module packed_framebuffer_tb;
         bram_we = 0;
         access_word(0, 0, 0, 1);
 
-        // check every pixel through the real synchronous scan port on both buffers.
+        // check every pixel through the scan port on both buffers
         for (integer buffer_index = 0; buffer_index < 2; buffer_index = buffer_index + 1)
             for (integer pixel_index = 0; pixel_index < 76800; pixel_index = pixel_index + 1) begin
                 @(negedge pixel_clk);

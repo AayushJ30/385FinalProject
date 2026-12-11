@@ -166,8 +166,8 @@ module scene_stream_renderer #(
                         triangle_index <= 0; clear_addr <= 0; cycles <= 0;
                         tested_pixels <= 0; covered_pixels <= 0;
                         state <= CLEAR;
-                        // switch only after the completed frame has been presented.
-                        // no transaction or rasterizer operation is outstanding here.
+                        // switch after the frame is shown
+                        // no read or rasterizer work is active here
                         if (requested_video != active_video) begin
                             active_video <= requested_video;
                             frame_index <= 0;

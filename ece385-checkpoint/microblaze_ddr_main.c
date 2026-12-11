@@ -29,7 +29,7 @@
 #endif
 
 #ifndef DDR_HW_LOADER
-// sample at least once per triangle and during waits to extend timer wraps.
+// sample once per triangle and during waits to handle timer wraps
 static uint64_t ticks(void)
 {
     static uint32_t previous;
@@ -62,7 +62,7 @@ static uint32_t hardware_stat(uint32_t select)
 int main(void)
 {
     init_platform();
-    // use uncached data accesses for the baseline comparison and jtag visibility.
+    // use uncached data for the baseline test and jtag view
     Xil_DCacheDisable();
     XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 0);
     XGpio_WriteReg(CONTROL_BASE, XGPIO_TRI_OFFSET, 0);
@@ -76,14 +76,14 @@ int main(void)
     xil_printf("videos loaded video1_frames=%u video2_frames=%u active_video=1\r\n",
                (unsigned)videos[0].frames, (unsigned)videos[1].frames);
 #ifdef DDR_HW_LOADER
-    // geometry is read by the axi hardware reader after this single enable write.
+    // the axi reader gets geometry after this enable write
     XGpio_WriteReg(STATUS_BASE, XGPIO_TRI_OFFSET, 0xffffffffu);
     uint32_t previous_done = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) >> 31;
     uint32_t previous_video_status = 0;
     XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1);
     for (;;) {
         uint32_t status;
-        // restore the frame selector before polling for the next completion.
+        // restore the frame selector before waiting for the next frame
         XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1);
         do {
             uint32_t selection = XGpio_ReadReg(VIDEO_STATUS_BASE, XGPIO_DATA_OFFSET) & 3u;

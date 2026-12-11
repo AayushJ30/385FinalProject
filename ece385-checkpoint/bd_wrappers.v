@@ -1,5 +1,5 @@
-// plain verilog boundaries for vivado block-design module references.
-// all behavior remains in the existing systemverilog modules.
+// simple verilog wrappers for vivado block-design references
+// behavior stays in the systemverilog modules
 
 module urbana_video_bd (
     input wire Clk, reset_rtl_0, ready, frame_done_toggle,
@@ -119,8 +119,8 @@ module ddr_gpu_framebuffer_bd (
 endmodule
 
 module cpu_framebuffer_bd (
-    // this version exposes the framebuffer through a 32-bit axi bram
-    // controller interface for the microblaze software rasterizer.
+    // expose the framebuffer through a 32-bit axi bram controller
+    // for the microblaze rasterizer
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA CLK" *)
     input wire bram_clk,
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA EN" *)

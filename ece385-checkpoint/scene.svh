@@ -1,5 +1,4 @@
-// the animation contains four frames, each with seven triangles indexed from
-// zero through six.
+// four frames. each frame has seven triangles, numbered 0 to 6
 localparam integer FRAME_COUNT = 4;
 localparam logic [1:0] LAST_FRAME = 2'd3;
 localparam logic [2:0] LAST_TRIANGLE = 3'd6;
@@ -8,14 +7,14 @@ logic [2:0] triangle_idx;
 logic signed [15:0] x0, y0, x1, y1, x2, y2;
 logic [7:0] triangle_color;
 
-// convert an integer pixel coordinate into the four-fractional-bit format
-// consumed by the hardware rasterizer.
+// convert a pixel coordinate to the 4-bit fractional format used by the
+// rasterizer
 function automatic logic signed [15:0] fixed_coord(input int coord);
     return 16'(coord * 16);
 endfunction
 
-// return the fixed-point horizontal translation for the current animation
-// frame. the offsets are -24, -8, +8, and +24 pixels.
+// return the x shift for the current frame
+// shifts are -24, -8, +8, and +24 pixels
 function automatic logic signed [15:0] frame_shift(input logic [1:0] frame);
     case (frame)
         2'd0: frame_shift = -16'sd384;
@@ -28,7 +27,7 @@ endfunction
 logic [61:0] triangle;
 logic signed [15:0] x_shift;
 
-// select the current triangle from the framebuffer controller's index.
+// select the triangle for the current index
 always_comb begin
     case (triangle_idx)
         // ground
@@ -39,14 +38,14 @@ always_comb begin
         3'd2: triangle = {9'd151, 9'd151, 9'd169, 9'd151, 9'd151, 9'd213, 8'h88};
         3'd3: triangle = {9'd169, 9'd151, 9'd169, 9'd213, 9'd151, 9'd213, 8'h88};
 
-        // canopy, bottom to top
+    // canopy, bottom to top
         3'd4: triangle = {9'd160, 9'd75,  9'd227, 9'd184, 9'd93,  9'd184, 8'h0C};
         3'd5: triangle = {9'd160, 9'd50,  9'd214, 9'd151, 9'd106, 9'd151, 8'h30};
         default:
               triangle = {9'd160, 9'd25,  9'd199, 9'd115, 9'd121, 9'd115, 8'h38};
     endcase
 
-    // leave the ground fixed and translate the trunk and canopy as one object.
+    // keep the ground fixed. move the trunk and canopy together
     x_shift = triangle_idx >= 3'd2 ? frame_shift(frame_idx) : 16'sd0;
 end
 

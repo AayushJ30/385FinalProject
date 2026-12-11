@@ -1,4 +1,4 @@
-# locate the generated simulation fixture
+# find the generated simulation fixture
 set root [file dirname [file normalize [info script]]]
 set fixture [file join $root build fixture]
 
@@ -6,7 +6,7 @@ if {[llength [get_projects -quiet]] != 0} {
     error "open a fresh vivado session or close the current project before sourcing sim_ddr.tcl"
 }
 
-# validate the complete fixture before creating any project files.
+# check the fixture before making project files
 foreach {name count width} {scene_asset.hex 20000 8 pixels.hex 307200 2 stats.hex 8 8} {
     set path [file join $fixture $name]
     if {![file isfile $path] || ![file readable $path]} {
@@ -49,7 +49,7 @@ foreach name [concat $rtl_sources {scene.svh}] {
     }
 }
 
-# use a unique disk-backed project; never overwrite an existing project.
+# use a new disk-backed project. do not overwrite one
 set sim_project_dir [file join $root build "xsim_ddr_[clock microseconds]"]
 create_project ddr_sim $sim_project_dir -part xc7s50csga324-1IL
 set_property include_dirs [list $root] [get_filesets sources_1]

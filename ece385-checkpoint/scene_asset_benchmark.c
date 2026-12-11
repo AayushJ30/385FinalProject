@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     SceneAsset scene;
     if (!scene_open(&scene, data, (size_t)length)) return 3;
     static uint8_t buffers[2][PIXELS];
-    /* include frame zero a second time to verify loop/reuse behavior. */
+    /* add frame zero again to test loop and reuse */
     for (uint32_t n = 0; n <= scene.frames; ++n) {
         uint32_t index = n % scene.frames;
         uint8_t *pixels = buffers[(n+1) & 1];

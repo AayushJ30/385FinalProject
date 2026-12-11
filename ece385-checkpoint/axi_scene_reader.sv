@@ -25,8 +25,8 @@ module axi_scene_reader #(
     output logic m_axi_rready
 );
 
-    // aligned 4 beat transaction and a record holding register.
-    // aligned to prevent burst from crossing an axi 4 kib boundary.
+    // use aligned 4-beat reads and a record register
+    // alignment keeps a burst inside one axi 4 kib boundary
     typedef enum logic [2:0] {IDLE, ADDRESS, DATA, HOLD, FAILED} State;
     State state;
     logic [1:0] beat;
@@ -38,7 +38,7 @@ module axi_scene_reader #(
     assign m_axi_arsize = 3'd2;
     assign m_axi_arburst = 2'b01;
     assign m_axi_arlock = 0;
-    // normal non-cacheable memory, modifiable so width converters may pack beats.
+    // normal non-cacheable memory. width converters may pack beats
     assign m_axi_arcache = 4'b0011;
     assign m_axi_arprot = 0;
     assign m_axi_arqos = 0;

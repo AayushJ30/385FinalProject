@@ -17,7 +17,7 @@ def main():
     (out/'source.txt').write_text(f'{URL}\nsha256={hashlib.sha256(data).hexdigest()}\n')
     constraints = out/'constraints'
     constraints.mkdir(exist_ok=True)
-    # these port names come from the official example; pins come from the board xdc.
+    # port names come from the example. pin names come from the board xdc
     (constraints/'bd-mem.xdc').write_text('''create_clock -period 10.000 [get_ports clk_100mhz]
 set_property -dict {PACKAGE_PIN N15 IOSTANDARD LVCMOS33} [get_ports clk_100mhz]
 set_property -dict {PACKAGE_PIN J2 IOSTANDARD LVCMOS25} [get_ports sys_rst]

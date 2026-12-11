@@ -9,7 +9,7 @@ MAGIC = 0x31525453
 
 
 def stress_frame(frame, count):
-    # each record changes independently; objects enter, leave, deform and recolor.
+    # each record changes on its own. objects can move, resize, or change color
     records = []
     for i in range(count):
         x = ((i * 37 + frame * (1 + i % 3)) % 380) - 30
@@ -77,7 +77,7 @@ def build(frames, out, frame_count=None, workers=1):
         directory += struct.pack('<4I', start+len(payload), len(records), checksum, nonzero)
         for r in records:
             payload += struct.pack('<6hBBH', *r, 0)
-        # raw reference images are optional simulation artifacts, never board inputs.
+        # raw images are only for simulation. the board does not use them
         if frame_count <= 16:
             (out / f'frame_{index}.hex').write_text(''.join(f'{p:02x}\n' for p in pixels))
         metrics.append(dict(frame=index, triangles=len(records), checksum=checksum,

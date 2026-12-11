@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as work:
     lib = CDLL(str(work / "raster.so"))
     lib.rasterize.argtypes = [POINTER(Triangle), POINTER(c_uint8)]
     lib.rasterize.restype = Stats
-    # keep the small unit-test triangle here so this test has no scene-file dependency.
+    # keep a small triangle here. this test does not need a scene file
     scene = (640, 480, 4400, 960, 2240, 3360, 62)
     cases = [
         scene, (*scene[:2], *scene[4:6], *scene[2:4], scene[6]),

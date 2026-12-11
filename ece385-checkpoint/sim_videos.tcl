@@ -1,4 +1,4 @@
-# generate fixtures with python test_video_switch.py --fixture-only build/video_fixture.
+# generate fixtures with python test_video_switch.py --fixture-only build/video_fixture
 set root [file dirname [file normalize [info script]]]
 set fixture [file join $root build video_fixture]
 if {[llength [get_projects -quiet]]} { error "close the current project before running sim_videos.tcl" }

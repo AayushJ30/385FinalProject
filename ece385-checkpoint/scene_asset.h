@@ -2,7 +2,7 @@
 #include "raster.h"
 #include <stddef.h>
 
-// little-endian disk layout; never serialize a native c struct.
+// little-endian disk layout. do not write a native c struct
 #define SCENE_MAGIC UINT32_C(0x31525453)
 #define SCENE_MAX_FRAMES 65536u
 #define SCENE_MAX_TRIANGLES 4096u

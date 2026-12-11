@@ -57,7 +57,7 @@ module ddr_gpu_framebuffer (
     logic [16:0] write_addr;
     logic [7:0] write_pixel;
 
-    //hope this works
+    // connect the ddr framebuffer to the video path
     (* ASYNC_REG = "TRUE" *) logic calibrated_meta, calibrated;
     
     always_ff @(posedge clk) begin
@@ -78,7 +78,7 @@ module ddr_gpu_framebuffer (
         .tested_pixels(tested_pixels), .covered_pixels(covered_pixels), .triangle_count(triangle_count),
         .expected_checksum(expected_checksum), .expected_nonzero(expected_nonzero)
     );
-    // use exactly the cpu board's packed two-buffer memory and scanout layout.
+    // use the same packed two-buffer layout as the cpu board
     logic [17:0] byte_address;
     assign byte_address = (render_buffer ? FRAMEBUFFER_BYTES : 18'd0) +
                           {1'b0, write_addr};

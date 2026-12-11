@@ -9,7 +9,7 @@ module gpu_framebuffer (
 );
     `include "scene.svh"
 
-    // render one buffer while scanout reads the other
+    // render to one buffer while scanout reads the other
     typedef enum logic [1:0] {CLEAR, LAUNCH, RENDER, WAIT_SWAP} State;
     State state;
     logic [16:0] clear_addr, draw_addr;
@@ -52,7 +52,7 @@ assign write_enable = !reset && ((state == CLEAR) || wr);
 assign write_addr   = (state == CLEAR) ? clear_addr : draw_addr;
 assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
-    // independent-clock xpm memories keep both framebuffers in block ram
+    // dual-clock xpm memories keep both buffers in block ram
     xpm_memory_sdpram #(
         .ADDR_WIDTH_A(17),
         .ADDR_WIDTH_B(17),
@@ -137,7 +137,7 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
     assign scan_pixel = scan_buffer_select ? memory1_scan_pixel : memory0_scan_pixel;
 
-    // this is sim only mirrors let the testbench inspect the framebuffer
+    // simulation-only mirrors let the testbench inspect the framebuffer
     // synthesis translate_off
     always_ff @(posedge clk)
         if (write_enable) begin
@@ -148,7 +148,7 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
         end
     // synthesis translate_on
 
-// synchronize the display-side swap toggle into the render clock domain
+// sync the display swap toggle into the render clock domain
 always_ff @(posedge clk)
     if (reset) begin
         swap_ack_meta <= 1'b0;
@@ -158,7 +158,7 @@ always_ff @(posedge clk)
         swap_ack_sync <= swap_ack_meta;
     end
 
-// clear render publish` then reuse the old front buffer after the swap
+// clear render publish, then reuse the old front buffer after the swap
 always_ff @(posedge clk)
     if (reset) begin
         state <= CLEAR;
@@ -200,7 +200,7 @@ always_ff @(posedge clk)
 endmodule
 
 module cpu_framebuffer (
-    // 32-bit axi bram interface for the microblaze framebuffer.
+    // 32-bit axi bram interface for the microblaze buffer
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA CLK" *)
     input logic bram_clk,
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA EN" *)
@@ -222,13 +222,13 @@ module cpu_framebuffer (
     localparam integer WORDS_PER_BUFFER = 19200;
     localparam integer TOTAL_WORDS = 2 * WORDS_PER_BUFFER;
 
-    // 38 banks of 1024 words keep the packed framebuffer in block ram.
+    // 38 banks of 1024 words store the packed buffer in block ram
     localparam integer BANK_WORDS = 1024;
     localparam integer BANK_COUNT = (TOTAL_WORDS + BANK_WORDS - 1) / BANK_WORDS;
     logic [31:0] cpu_bank_data [0:BANK_COUNT-1];
     logic [31:0] scan_bank_data [0:BANK_COUNT-1];
 
-    // bram addresses are bytes; the arrays are indexed by words.
+    // bram addresses use bytes. arrays use word indexes
     logic [15:0] word_addr, scan_word_addr;
     logic [31:0] scan_word;
     assign word_addr = bram_addr[17:2];
@@ -239,7 +239,7 @@ module cpu_framebuffer (
     logic [5:0] cpu_bank, scan_bank;
     logic cpu_read_valid, scan_read_valid;
 
-    // align bank selects with the synchronous ram reads.
+    // align bank selects with the sync ram reads
     always_ff @(posedge bram_clk)
         if (bram_en) begin
             cpu_bank <= word_addr[15:10];
@@ -258,7 +258,7 @@ module cpu_framebuffer (
         assign cpu_bank_data[bank] = cpu_data;
         assign scan_bank_data[bank] = scan_data;
 
-        // read-first cpu port with byte write enables.
+        // read-first cpu port with byte enables
         always_ff @(posedge bram_clk)
             if (bram_en && word_addr < TOTAL_WORDS && word_addr[15:10] == bank) begin
                 for (int lane = 0; lane < 4; lane = lane + 1)
@@ -267,7 +267,7 @@ module cpu_framebuffer (
                 cpu_data <= memory[word_addr[9:0]];
             end
 
-        // one-cycle independent-clock scanout read.
+        // one-cycle scanout read on a separate clock
         always_ff @(posedge pixel_clk)
             if (scan_addr < 76800 && scan_word_addr[15:10] == bank)
                 scan_data <= memory[scan_word_addr[9:0]];

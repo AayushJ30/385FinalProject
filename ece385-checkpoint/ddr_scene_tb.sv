@@ -23,8 +23,8 @@ module ddr_scene_tb;
     wire requested_video = 0;
     wire active_video;
     ddr_gpu_framebuffer dut (.enable(1'b1), .init_calib_complete(1'b1), .*);
-    // snapshot actual bank contents at each swap, before the delayed image check.
-    // avoid continuously tracing every memory word during framebuffer writes.
+    // save bank contents at each swap before the image check
+    // do not trace every word during writes
     logic [31:0] framebuffer_words [0:38399];
     for (genvar bank = 0; bank < 38; bank = bank + 1) begin : framebuffer_view
         always @(scan_buffer_select)
@@ -42,8 +42,8 @@ module ddr_scene_tb;
     logic pending = 0, done_seen = 0, ack_seen = 0;
     time render_complete_time;
 
-    // axi model stalls address and data channels independently and holds
-    // response payloads until accepted. all records are fetched from this model.
+    // the axi model stalls address and data on their own
+    // it holds responses until accepted. all records come from this model
     always @(posedge clk) begin
         if (reset) begin
             cycle <= 0; pending <= 0; m_axi_arready <= 0; m_axi_rvalid <= 0;
@@ -100,7 +100,7 @@ module ddr_scene_tb;
         end
     end
 
-    // inspect actual packed memory, not the legacy framebuffer's shadow arrays.
+    // inspect packed memory, not the old framebuffer shadow arrays
     task automatic check_frame(input integer index);
         reg [7:0] pixel;
         reg [31:0] hash;
