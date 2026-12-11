@@ -48,6 +48,8 @@ module ddr_gpu_framebuffer (
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 M_AXI RREADY" *)
     output wire m_axi_rready
 );
+    localparam logic [17:0] FRAMEBUFFER_BYTES = 18'd76800;
+
     wire request_valid, request_ready, record_valid, record_ready, reader_error;
     wire [31:0] request_addr;
     wire [127:0] record_data;
@@ -73,7 +75,8 @@ module ddr_gpu_framebuffer (
         .expected_checksum(expected_checksum), .expected_nonzero(expected_nonzero)
     );
     // use exactly the cpu board's packed two-buffer memory and scanout layout.
-    wire [17:0] byte_address = (render_buffer ? 18'd76800 : 18'd0) + {1'b0, write_addr};
+    wire [17:0] byte_address = (render_buffer ? FRAMEBUFFER_BYTES : 18'd0) +
+                               {1'b0, write_addr};
     cpu_framebuffer buffers (
         .bram_clk(clk), .bram_en(write_enable), .bram_addr(byte_address),
         .bram_we(4'b0001 << byte_address[1:0]), .bram_wrdata({4{write_pixel}}),

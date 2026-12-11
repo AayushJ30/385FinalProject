@@ -24,6 +24,14 @@ module scene_stream_renderer #(
     output logic [31:0] tested_pixels, covered_pixels, triangle_count,
     output logic [31:0] expected_checksum, expected_nonzero
 );
+    localparam logic [31:0] SCENE_MAGIC = 32'h31525453;
+    localparam integer SCENE_HEADER_BYTES = 16;
+    localparam integer SCENE_ENTRY_BYTES = 16;
+    localparam integer SCENE_RECORD_BYTES = 16;
+    localparam integer FRAMEBUFFER_PIXELS = 320 * 240;
+    localparam integer MAX_FRAMES = 65536;
+    localparam integer MAX_TRIANGLES_PER_FRAME = 1000;
+
     typedef enum logic [3:0] {IDLE, HEADER_REQ, HEADER, CLEAR,
         DIRECTORY_REQ, DIRECTORY, TRI_REQ, TRIANGLE, LAUNCH, DRAW,
         ADVANCE, COMPLETE, WAIT_SWAP, FAILED} State;
@@ -91,22 +99,27 @@ module scene_stream_renderer #(
                 IDLE: if (enable) state <= HEADER_REQ;
                 HEADER_REQ: if (request_ready) state <= HEADER;
                 HEADER: if (record_valid) begin
-                    if (field0 != 32'h31525453 || field1 == 0 || field1 > 65536 ||
-                        field2 > asset_capacity || field2 < 16 + field1*16 || field3 != 16) begin
+                    if (field0 != SCENE_MAGIC || field1 == 0 || field1 > MAX_FRAMES ||
+                        field2 > asset_capacity ||
+                        field2 < SCENE_HEADER_BYTES + field1 * SCENE_ENTRY_BYTES ||
+                        field3 != SCENE_HEADER_BYTES) begin
                         error <= 1; state <= FAILED;
                     end else begin
                         frames <= field1; asset_bytes <= field2; state <= CLEAR;
                     end
                 end
-                CLEAR: if (clear_addr == 76799) begin
-                    request_addr <= asset_base + 16 + frame_index*16;
+                CLEAR: if (clear_addr == FRAMEBUFFER_PIXELS - 1) begin
+                    request_addr <= asset_base + SCENE_HEADER_BYTES +
+                                    frame_index * SCENE_ENTRY_BYTES;
                     state <= DIRECTORY_REQ;
                 end else clear_addr <= clear_addr + 1;
                 DIRECTORY_REQ: if (request_ready) state <= DIRECTORY;
                 DIRECTORY: if (record_valid) begin
-                    if (field0[3:0] != 0 || field1 > 1000 || field3 > 76800 ||
-                        field0 < 16 + frames*16 || field0 > asset_bytes ||
-                        field1 > (asset_bytes-field0)/16) begin
+                    if (field0[3:0] != 0 || field1 > MAX_TRIANGLES_PER_FRAME ||
+                        field3 > FRAMEBUFFER_PIXELS ||
+                        field0 < SCENE_HEADER_BYTES + frames * SCENE_ENTRY_BYTES ||
+                        field0 > asset_bytes ||
+                        field1 > (asset_bytes-field0) / SCENE_RECORD_BYTES) begin
                         error <= 1; state <= FAILED;
                     end else begin
                         triangle_count <= field1;
@@ -131,7 +144,7 @@ module scene_stream_renderer #(
                 ADVANCE: if (triangle_index + 1 == triangle_count) state <= COMPLETE;
                     else begin
                         triangle_index <= triangle_index + 1;
-                        request_addr <= request_addr + 16;
+                        request_addr <= request_addr + SCENE_RECORD_BYTES;
                         state <= TRI_REQ;
                     end
                 COMPLETE: begin

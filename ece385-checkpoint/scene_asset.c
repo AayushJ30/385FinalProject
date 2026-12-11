@@ -7,6 +7,12 @@ uint32_t scene_u32(const volatile uint8_t *p)
            (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
+static int scene_i16(const volatile uint8_t *p)
+{
+    unsigned value = p[0] | (unsigned)p[1] << 8;
+    return value >= 0x8000u ? (int)value - 0x10000 : (int)value;
+}
+
 int scene_open(SceneAsset *s, const volatile void *data, size_t capacity)
 {
     /* only keep the pointer after the fixed header has passed its basic checks. */
@@ -66,10 +72,8 @@ int scene_triangle(const SceneAsset *s, const SceneFrame *f,
     if (index >= f->count) return 0;
     const volatile uint8_t *p = s->data + f->offset + index * SCENE_RECORD_BYTES;
     for (int i = 0; i < 3; ++i) {
-        int x = p[4*i] | (unsigned)p[4*i+1] << 8;
-        int y = p[4*i+2] | (unsigned)p[4*i+3] << 8;
-        if (x >= 32768) x -= 65536;
-        if (y >= 32768) y -= 65536;
+        int x = scene_i16(p + 4*i);
+        int y = scene_i16(p + 4*i + 2);
         /* the existing 32-bit edge arithmetic is safe for signed 14-bit raw coordinates. */
         if (x < -8192 || x > 8191 || y < -8192 || y > 8191) return 0;
         t->v[i].x = (int16_t)x;
