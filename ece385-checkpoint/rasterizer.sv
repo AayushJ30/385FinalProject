@@ -22,7 +22,6 @@ module rasterizer (
     int signed left, right, bottom, x, y;
     logic negative;
 
-    // return the smallest of three signed values.
     function automatic int signed min3(input int signed a, b, c);
         int signed m;
         m = a < b ? a : b;
@@ -62,7 +61,6 @@ module rasterizer (
         (negative ? e[0] <= 0 && e[1] <= 0 && e[2] <= 0
                   : e[0] >= 0 && e[1] >= 0 && e[2] >= 0);
 
-    // advance the rasterizer state machine once per rendering clock.
     always_ff @(posedge clk) begin
         if (reset) begin
             // reset returns the unit to idle with inactive outputs.
@@ -105,7 +103,6 @@ module rasterizer (
                     state <= WALK;
                 end
                 WALK: if (x < right) begin
-                    // move to the next pixel in the current row.
                     x <= x + 1;
                     addr <= addr + 1'b1;
                     for (int i = 0; i < 3; ++i) e[i] <= e[i] + dx[i];
