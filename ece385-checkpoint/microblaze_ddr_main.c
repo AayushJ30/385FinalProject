@@ -37,6 +37,8 @@ static uint64_t ticks(void)
     return total;
 }
 
+ #endif
+
 static void print_u64(uint64_t value)
 {
     char text[21];
@@ -45,7 +47,6 @@ static void print_u64(uint64_t value)
     do { text[--n] = '0' + value % 10; value /= 10; } while (value);
     xil_printf("%s", text + n);
 }
-#endif
 
 int main(void)
 {
@@ -63,7 +64,35 @@ int main(void)
     /* geometry is read by the axi hardware reader after this single enable write. */
     xil_printf("hardware scene frames=%u bytes=%u\r\n", (unsigned)scene.frames, (unsigned)scene.bytes);
     XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1);
-    for (;;) { }
+    uint32_t previous_done = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) >> 31;
+    for (;;) {
+        uint32_t status;
+        do { status = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET); } while ((status >> 31) == previous_done);
+        previous_done = status >> 31;
+        uint32_t frame = status & 0x7fffffffu;
+        uint32_t tested, covered, render_low, render_high, wait_low, wait_high;
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (1u << 1));
+        tested = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (2u << 1));
+        covered = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (3u << 1));
+        render_low = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (4u << 1));
+        render_high = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (5u << 1));
+        wait_low = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1 | (6u << 1));
+        wait_high = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) & 0x7fffffffu;
+        uint64_t render = ((uint64_t)render_high << 32) | render_low;
+        uint64_t wait = ((uint64_t)wait_high << 32) | wait_low;
+        xil_printf("hw frame=%u tested=%u covered=%u writes=%u render_cycles=", (unsigned)frame,
+                   (unsigned)tested, (unsigned)covered, (unsigned)covered);
+        print_u64(render);
+        xil_printf(" render_us="); print_u64(render * 1000000ull / RENDER_CLOCK_HZ);
+        xil_printf(" render_fps_milli="); print_u64(render ? 1000ull*RENDER_CLOCK_HZ/render : 0);
+        xil_printf(" display_wait_cycles="); print_u64(wait);
+        xil_printf(" frame_status=complete\r\n");
+    }
 #else
     XGpio_WriteReg(STATUS_BASE, XGPIO_TRI_OFFSET, 0xffffffffu);
     XTmrCtr_SetControlStatusReg(TIMER_BASE, 0, 0);

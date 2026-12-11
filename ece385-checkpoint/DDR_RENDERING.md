@@ -99,7 +99,7 @@ texture sampling or alpha blending.
 | `0x87fffff0..0x87ffffff` | reserved JTAG DDR scratch test |
 | `0xc0000000..0xc003ffff` | CPU framebuffer AXI window; only first 153,600 bytes are pixels |
 | `0x40000000` | control GPIO |
-| `0x40010000` | CPU swap-status GPIO |
+| `0x40010000` | CPU swap-status or hardware metrics GPIO |
 | `0x41c00000` | CPU AXI timer |
 
 Constrain the Vitis linker memory region so application sections, stack and heap
@@ -209,8 +209,10 @@ Checksum computation, UART and display waiting are outside the CPU render timer.
 Validation runs before publishing a CPU frame; a mismatch stops playback. CPU
 `display_wait_cycles` starts at publication and includes GPIO/CDC overhead. RTL
 simulation reports completion-to-swap wait separately, and the hardware counter
-includes acknowledgment synchronization latency. Hardware metrics are exposed as
-internal RTL outputs and in simulation, not a new board UART statistics interface.
+includes acknowledgment synchronization latency. The hardware loader reads
+completed-frame metrics through the status GPIO and prints them through the
+MicroBlaze UART. Control GPIO bits 3:1 select the metric; status bit 31 is the
+frame-done toggle and bits 30:0 carry the selected value.
 
 `render_fps_milli` is a throughput estimate from render time, not observed monitor
 FPS. Two buffers plus one acknowledgment per displayed frame limit presentation

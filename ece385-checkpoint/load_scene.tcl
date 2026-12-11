@@ -7,7 +7,6 @@ if {![info exists scene_file] || ![info exists application_elf]} {
 if {![file exists $scene_file] || ![file exists $application_elf]} { error "missing asset or elf" }
 set size [file size $scene_file]
 if {$size < 16 || $size > 0x04000000} { error "invalid asset size" }
-stop
 # poll a scratch word outside the asset and application regions until ddr works.
 # reserve 0x87fffff0..0x87ffffff in the linker memory map.
 set calibrated 0
@@ -23,6 +22,9 @@ for {set attempt 0} {$attempt < 100} {incr attempt} {
     after 100
 }
 if {!$calibrated} { error "ddr scratch test failed; check mig calibration and address map" }
+# after btn0, microblaze can be stalled on its first ddr fetch. that is
+# acceptable here; the download below replaces the stale program image.
+catch {stop}
 dow $application_elf
 dow -data $scene_file 0x82000000
 set magic [string trim [mrd -value 0x82000000]]

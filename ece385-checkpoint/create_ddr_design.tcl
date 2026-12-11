@@ -35,7 +35,7 @@ try {
     cd $previous_directory
 }
 if {[get_bd_cells -quiet mig_7series_0] eq ""} { error "vendor ddr import failed" }
-foreach name {rasterizer.sv framebuffer.sv urbana.sv scanout.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout_status.sv bd_wrappers.v} {
+foreach name {rasterizer.sv framebuffer.sv urbana.sv scanout.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout_status.sv bd_wrappers.v hw_stats_mux.v} {
     add_files -norecurse [file join $root $name]
 }
 # module references require included headers to be registered project sources.
@@ -59,11 +59,11 @@ foreach port {hdmi_tmds_clk_p hdmi_tmds_clk_n hdmi_tmds_data_p hdmi_tmds_data_n}
     make_bd_pins_external $pin
     set_property name $port [get_bd_ports ${port}_0]
 }
-set num_mi [expr {$renderer_kind eq "cpu" ? 6 : 3}]
+set num_mi [expr {$renderer_kind eq "cpu" ? 6 : 5}]
 set num_si [expr {$renderer_kind eq "cpu" ? 3 : 4}]
 set_property -dict [list CONFIG.NUM_MI $num_mi CONFIG.NUM_SI $num_si] [get_bd_cells axi_smc]
 create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_0
-set_property -dict [list CONFIG.C_GPIO_WIDTH [expr {$renderer_kind eq "cpu" ? 2 : 1}] \
+set_property -dict [list CONFIG.C_GPIO_WIDTH [expr {$renderer_kind eq "cpu" ? 2 : 4}] \
     CONFIG.C_ALL_OUTPUTS {1}] [get_bd_cells axi_gpio_0]
 connect_bd_intf_net [get_bd_intf_pins axi_smc/M02_AXI] [get_bd_intf_pins axi_gpio_0/S_AXI]
 # all new peripherals and renderer logic run at the same 100 mhz clock.
@@ -71,7 +71,14 @@ connect_bd_net [get_bd_pins clk_wiz_1/clk_out1] [get_bd_pins axi_gpio_0/s_axi_ac
 connect_bd_net [get_bd_pins rst_clk_wiz_1_100M/peripheral_aresetn] [get_bd_pins axi_gpio_0/s_axi_aresetn]
 assign_bd_address -offset 0x40000000 -range 64K [get_bd_addr_segs axi_gpio_0/S_AXI/Reg]
 if {$renderer_kind eq "hardware"} {
+    create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_1
+    set_property -dict [list CONFIG.C_GPIO_WIDTH {32} CONFIG.C_ALL_INPUTS {1} CONFIG.C_ALL_OUTPUTS {0}] [get_bd_cells axi_gpio_1]
+    connect_bd_intf_net [get_bd_intf_pins axi_smc/M04_AXI] [get_bd_intf_pins axi_gpio_1/S_AXI]
+    connect_bd_net [get_bd_pins clk_wiz_1/clk_out1] [get_bd_pins axi_gpio_1/s_axi_aclk]
+    connect_bd_net [get_bd_pins rst_clk_wiz_1_100M/peripheral_aresetn] [get_bd_pins axi_gpio_1/s_axi_aresetn]
+    assign_bd_address -offset 0x40010000 -range 64K [get_bd_addr_segs axi_gpio_1/S_AXI/Reg]
     create_bd_cell -type module -reference ddr_gpu_framebuffer_bd fb
+    create_bd_cell -type module -reference hw_stats_mux stats_mux
     connect_bd_net [get_bd_pins clk_wiz_1/clk_out1] [get_bd_pins fb/clk]
     connect_bd_net [get_bd_pins rst_clk_wiz_1_100M/peripheral_reset] [get_bd_pins fb/reset]
     connect_bd_net [get_bd_pins axi_gpio_0/gpio_io_o] [get_bd_pins fb/enable]
@@ -82,7 +89,14 @@ if {$renderer_kind eq "hardware"} {
     foreach signal {ready frame_done_toggle swap_ack_toggle} {
         connect_bd_net [get_bd_pins fb/$signal] [get_bd_pins video/$signal]
     }
-    # hardware metrics remain internal for simulation or optional ila inspection.
+    create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 stats_select
+    set_property -dict [list CONFIG.DIN_WIDTH {4} CONFIG.DIN_FROM {3} CONFIG.DIN_TO {1} CONFIG.DOUT_WIDTH {3}] [get_bd_cells stats_select]
+    connect_bd_net [get_bd_pins axi_gpio_0/gpio_io_o] [get_bd_pins stats_select/Din]
+    connect_bd_net [get_bd_pins stats_select/Dout] [get_bd_pins stats_mux/select]
+    foreach signal {frame_done_toggle frame_index tested_pixels covered_pixels render_cycles display_wait_cycles expected_checksum} {
+        connect_bd_net [get_bd_pins fb/$signal] [get_bd_pins stats_mux/$signal]
+    }
+    connect_bd_net [get_bd_pins stats_mux/status] [get_bd_pins axi_gpio_1/gpio_io_i]
 } else {
     create_bd_cell -type module -reference cpu_framebuffer_bd fb
     create_bd_cell -type module -reference scanout_status_bd status_sync
