@@ -1,7 +1,7 @@
 #include "raster.h"
 #include "scene.h"
 
-/* edge values stay in fixed-point units until the pixel test is done. */
+// edge values stay in fixed-point units until the pixel test is done.
 static int edge(Vertex a, Vertex b, int x, int y)
 {
     return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
@@ -14,7 +14,7 @@ static int pixel_floor(int value)
 
 Stats rasterize(const Triangle *triangle, volatile uint8_t *pixels)
 {
-    /* first clip the triangle box, then walk edge values across each row. */
+    // first clip the triangle box, then walk edge values across each row.
     const Vertex *v = triangle->v;
     int left = WIDTH, top = HEIGHT, right = -1, bottom = -1;
     int area = edge(v[0], v[1], v[2].x, v[2].y);

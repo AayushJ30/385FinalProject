@@ -2,7 +2,7 @@
 
 uint32_t scene_u32(const volatile uint8_t *p)
 {
-    /* ddr assets are little endian even when the cpu is configured differently. */
+    // ddr assets are little endian even when the cpu is configured differently.
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
            (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
@@ -15,7 +15,7 @@ static int scene_i16(const volatile uint8_t *p)
 
 int scene_open(SceneAsset *s, const volatile void *data, size_t capacity)
 {
-    /* only keep the pointer after the fixed header has passed its basic checks. */
+    // only keep the pointer after the fixed header has passed its basic checks.
     const volatile uint8_t *p = data;
     if (capacity < SCENE_HEADER_BYTES || scene_u32(p) != SCENE_MAGIC)
         return 0;
@@ -53,7 +53,7 @@ int video_open(SceneAsset *scene, const volatile void *data, size_t capacity)
     return 1;
 }
 
-/* call after a completed swap, before starting the next render interval. */
+// call after a completed swap, before starting the next render interval.
 void video_next(VideoPlayback *playback, uint32_t requested, uint32_t frame_count)
 {
     requested &= 1u;
@@ -68,13 +68,13 @@ void video_next(VideoPlayback *playback, uint32_t requested, uint32_t frame_coun
 int scene_triangle(const SceneAsset *s, const SceneFrame *f,
                    uint32_t index, Triangle *t, int *active)
 {
-    /* records are decoded directly from ddr so no whole-frame copy is needed. */
+    // records are decoded directly from ddr so no whole-frame copy is needed.
     if (index >= f->count) return 0;
     const volatile uint8_t *p = s->data + f->offset + index * SCENE_RECORD_BYTES;
     for (int i = 0; i < 3; ++i) {
         int x = scene_i16(p + 4*i);
         int y = scene_i16(p + 4*i + 2);
-        /* the existing 32-bit edge arithmetic is safe for signed 14-bit raw coordinates. */
+        // the existing 32-bit edge arithmetic is safe for signed 14-bit raw coordinates.
         if (x < -8192 || x > 8191 || y < -8192 || y > 8191) return 0;
         t->v[i].x = (int16_t)x;
         t->v[i].y = (int16_t)y;
