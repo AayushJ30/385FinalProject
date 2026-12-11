@@ -7,11 +7,9 @@ module gpu_framebuffer (
     output logic ready,
     output logic frame_done_toggle
 );
-    // scene.svh supplies triangle selection and fixed-point scene data.
     `include "scene.svh"
 
-    // clear the back buffer, launch one triangle at a time, render it, and
-    // wait for scanout to acknowledge a frame-boundary buffer swap.
+    // render one buffer while scanout reads the other.
     typedef enum logic [1:0] {CLEAR, LAUNCH, RENDER, WAIT_SWAP} State;
     State state;
     logic [16:0] clear_addr, draw_addr;
@@ -21,22 +19,16 @@ module gpu_framebuffer (
     logic frame_valid;
     logic swap_ack_meta, swap_ack_sync, swap_ack_seen;
 
-    // each buffer stores one 320 by 240 rgb332 frame. the scanout reads one
-    // buffer while the rasterizer clears or writes the other buffer.
+
     logic [7:0] memory0_scan_pixel, memory1_scan_pixel;
 
-    // keep simulation-visible mirrors for the framebuffer testbench. synthesis
-    // ignores these mirrors; the xpm instances below implement the real bram.
-    // synthesis translate_off
+
     logic [7:0] memory0[0:76799];
     logic [7:0] memory1[0:76799];
     // synthesis translate_on
 
-    // ready remains high after the first frame has been rendered so scanout
-    // keeps displaying the last complete frame during future renders.
     assign ready = frame_valid;
     assign start = state == LAUNCH;
-    // rasterizer instance used by the complete hardware render path.
     rasterizer draw (
         .clk(clk),
         .reset(reset),
@@ -52,7 +44,6 @@ module gpu_framebuffer (
         .pixel(draw_pixel)
     );
 
-// select whether the framebuffer write is a clear write or a rasterizer write.
 logic write_enable;
 logic [16:0] write_addr;
 logic [7:0] write_data;
@@ -61,8 +52,7 @@ assign write_enable = !reset && ((state == CLEAR) || wr);
 assign write_addr   = (state == CLEAR) ? clear_addr : draw_addr;
 assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
-    // use independent-clock simple-dual-port xpm memories so vivado maps both
-    // framebuffer copies into block ram instead of distributed ram.
+    // independent-clock xpm memories keep both framebuffers in block ram.
     xpm_memory_sdpram #(
         .ADDR_WIDTH_A(17),
         .ADDR_WIDTH_B(17),
@@ -147,8 +137,7 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
     assign scan_pixel = scan_buffer_select ? memory1_scan_pixel : memory0_scan_pixel;
 
-    // mirror writes only in simulation so the existing integration test can
-    // inspect complete framebuffer contents without affecting synthesis.
+    // simulation-only mirrors let the testbench inspect the framebuffer.
     // synthesis translate_off
     always_ff @(posedge clk)
         if (write_enable) begin
@@ -159,8 +148,7 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
         end
     // synthesis translate_on
 
-// synchronize the pixel-clock swap acknowledgment into the render clock
-// domain. a toggle is used so no short pulse can be missed.
+// synchronize the display-side swap toggle into the render clock domain.
 always_ff @(posedge clk)
     if (reset) begin
         swap_ack_meta <= 1'b0;
@@ -170,8 +158,7 @@ always_ff @(posedge clk)
         swap_ack_sync <= swap_ack_meta;
     end
 
-// control clearing, triangle launches, rendering, frame completion, and
-// buffer reuse after a display-side swap.
+// clear, render, publish, then reuse the old front buffer after the swap.
 always_ff @(posedge clk)
     if (reset) begin
         state <= CLEAR;
@@ -191,7 +178,6 @@ always_ff @(posedge clk)
         LAUNCH: state <= RENDER;
         RENDER: if (done) begin
                     if (triangle_idx == LAST_TRIANGLE) begin
-                        // publish the completed back buffer to scanout.
                         frame_valid <= 1'b1;
                         frame_done_toggle <= ~frame_done_toggle;
                         state <= WAIT_SWAP;
@@ -201,8 +187,6 @@ always_ff @(posedge clk)
                     end
                 end
         WAIT_SWAP: if (swap_ack_sync != swap_ack_seen) begin
-                        // scanout has selected this completed buffer. the old
-                        // front buffer is now safe to clear and reuse.
                         swap_ack_seen <= swap_ack_sync;
                         render_buffer <= ~render_buffer;
                         frame_idx <= frame_idx == LAST_FRAME
@@ -216,8 +200,7 @@ always_ff @(posedge clk)
 endmodule
 
 module cpu_framebuffer (
-    // this version exposes the framebuffer through a 32-bit axi bram
-    // controller interface for the microblaze software rasterizer.
+    // 32-bit axi bram interface for the microblaze framebuffer.
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA CLK" *)
     input logic bram_clk,
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_PORTA EN" *)
@@ -239,15 +222,13 @@ module cpu_framebuffer (
     localparam integer WORDS_PER_BUFFER = 19200;
     localparam integer TOTAL_WORDS = 2 * WORDS_PER_BUFFER;
 
-    // bound each inferred ram to 1024 packed words, fitting one ramb36.
-    // 38 banks cover both buffers without rounding the whole memory to 64k words.
+    // 38 banks of 1024 words keep the packed framebuffer in block ram.
     localparam integer BANK_WORDS = 1024;
     localparam integer BANK_COUNT = (TOTAL_WORDS + BANK_WORDS - 1) / BANK_WORDS;
     logic [31:0] cpu_bank_data [0:BANK_COUNT-1];
     logic [31:0] scan_bank_data [0:BANK_COUNT-1];
 
-    // the cpu presents byte addresses, while the memory array is indexed by
-    // 32-bit words.
+    // bram addresses are bytes; the arrays are indexed by words.
     logic [15:0] word_addr, scan_word_addr;
     logic [31:0] scan_word;
     assign word_addr = bram_addr[17:2];
@@ -258,8 +239,7 @@ module cpu_framebuffer (
     logic [5:0] cpu_bank, scan_bank;
     logic cpu_read_valid, scan_read_valid;
 
-    // delay the bank selections alongside the synchronous ram reads.
-    // keep the cpu response unchanged when its port is disabled.
+    // align bank selects with the synchronous ram reads.
     always_ff @(posedge bram_clk)
         if (bram_en) begin
             cpu_bank <= word_addr[15:10];
@@ -278,7 +258,7 @@ module cpu_framebuffer (
         assign cpu_bank_data[bank] = cpu_data;
         assign scan_bank_data[bank] = scan_data;
 
-        // read-first cpu port with independent byte write enables.
+        // read-first cpu port with byte write enables.
         always_ff @(posedge bram_clk)
             if (bram_en && word_addr < TOTAL_WORDS && word_addr[15:10] == bank) begin
                 for (int lane = 0; lane < 4; lane = lane + 1)
@@ -287,7 +267,7 @@ module cpu_framebuffer (
                 cpu_data <= memory[word_addr[9:0]];
             end
 
-        // the scanout port remains a one-cycle, independent-clock read.
+        // one-cycle independent-clock scanout read.
         always_ff @(posedge pixel_clk)
             if (scan_addr < 76800 && scan_word_addr[15:10] == bank)
                 scan_data <= memory[scan_word_addr[9:0]];
@@ -295,6 +275,5 @@ module cpu_framebuffer (
 
     assign bram_rddata = cpu_read_valid ? cpu_bank_data[cpu_bank] : 32'd0;
     assign scan_word = scan_read_valid ? scan_bank_data[scan_bank] : 32'd0;
-    // select the requested rgb332 byte from the packed scanout word.
     assign scan_pixel = scan_word[8*scan_lane +: 8];
 endmodule
