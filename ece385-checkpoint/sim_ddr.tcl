@@ -10,6 +10,9 @@ foreach name {rasterizer.sv framebuffer.sv axi_scene_reader.sv scene_stream_rend
     add_files [file join $root $name]
 }
 set_property top ddr_scene_tb [get_filesets sim_1]
-set_property xsim.simulate.xsim.more_options "-testplusarg ASSET=$fixture/scene_asset.hex -testplusarg PIXELS=$fixture/pixels.hex -testplusarg STATS=$fixture/stats.hex" [get_filesets sim_1]
-set_property xsim.simulate.runtime all [get_filesets sim_1]
+set sim_options "-testplusarg ASSET=$fixture/scene_asset.hex -testplusarg PIXELS=$fixture/pixels.hex -testplusarg STATS=$fixture/stats.hex"
+
+set_property -dict [list \
+    xsim.simulate.xsim.more_options $sim_options \
+] [get_filesets sim_1]set_property xsim.simulate.runtime all [get_filesets sim_1]
 launch_simulation
