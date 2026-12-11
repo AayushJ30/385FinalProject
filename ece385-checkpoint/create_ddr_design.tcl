@@ -38,6 +38,9 @@ if {[get_bd_cells -quiet mig_7series_0] eq ""} { error "vendor ddr import failed
 foreach name {rasterizer.sv framebuffer.sv urbana.sv scanout.sv axi_scene_reader.sv scene_stream_renderer.sv ddr_gpu_framebuffer.sv scanout_status.sv bd_wrappers.v} {
     add_files -norecurse [file join $root $name]
 }
+# module references require included headers to be registered project sources.
+add_files -norecurse [file join $root scene.svh]
+set_property file_type {Verilog Header} [get_files [file join $root scene.svh]]
 set_property include_dirs [list $root] [get_filesets sources_1]
 if {[get_ips -quiet clk_wiz_0] eq ""} {
     create_ip -name clk_wiz -vendor xilinx.com -library ip -module_name clk_wiz_0
