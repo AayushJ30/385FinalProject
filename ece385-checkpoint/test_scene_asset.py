@@ -114,6 +114,10 @@ def main():
             return
         if not shutil.which('iverilog'):
             raise SystemExit('iverilog unavailable; use --cpu-only and run sim_ddr.tcl in Vivado for RTL')
+        subprocess.run(['iverilog','-g2012','-s','packed_framebuffer_tb','-I.',
+                        '-o',str(out/'framebuffer_tb'),'framebuffer.sv',
+                        'packed_framebuffer_tb.sv'],cwd=ROOT,check=True)
+        subprocess.run(['vvp',str(out/'framebuffer_tb')],check=True,timeout=120)
         subprocess.run(['iverilog','-g2012','-s','ddr_scene_tb','-I.', '-o',str(out/'tb'),*RTL],cwd=ROOT,check=True)
         base = ['vvp',str(out/'tb'),f'+ASSET={out}/scene_asset.hex',
                 f'+PIXELS={out}/pixels.hex',f'+STATS={out}/stats.hex']

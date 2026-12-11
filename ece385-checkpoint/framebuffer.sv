@@ -241,9 +241,12 @@ module cpu_framebuffer (
     localparam integer WORDS_PER_BUFFER = 19200;
     localparam integer TOTAL_WORDS = 2 * WORDS_PER_BUFFER;
 
-    // four rgb332 pixels are packed into each 32-bit cpu word. the two
-    // contiguous regions implement the same two-buffer layout as the gpu.
-    (* ram_style = "block" *) logic [31:0] memory[0:TOTAL_WORDS-1];
+    // bound each inferred ram to 1024 packed words, fitting one ramb36.
+    // 38 banks cover both buffers without rounding the whole memory to 64k words.
+    localparam integer BANK_WORDS = 1024;
+    localparam integer BANK_COUNT = (TOTAL_WORDS + BANK_WORDS - 1) / BANK_WORDS;
+    wire [31:0] cpu_bank_data [0:BANK_COUNT-1];
+    wire [31:0] scan_bank_data [0:BANK_COUNT-1];
 
     // the cpu presents byte addresses, while the memory array is indexed by
     // 32-bit words.
@@ -251,25 +254,48 @@ module cpu_framebuffer (
     wire [15:0] scan_word_addr = scan_buffer_select
                                ? WORDS_PER_BUFFER + scan_addr[16:2]
                                : scan_addr[16:2];
-    logic [31:0] scan_word;
+    wire [31:0] scan_word;
     logic [1:0] scan_lane;
+    logic [5:0] cpu_bank, scan_bank;
+    logic cpu_read_valid, scan_read_valid;
 
-    // service cpu reads and byte-enabled writes on the axi/bram clock.
+    // delay the bank selections alongside the synchronous ram reads.
+    // keep the cpu response unchanged when its port is disabled.
     always_ff @(posedge bram_clk)
         if (bram_en) begin
-            if (word_addr < TOTAL_WORDS) begin
-                for (int lane = 0; lane < 4; ++lane)
-                    if (bram_we[lane])
-                        memory[word_addr][8*lane +: 8] <= bram_wrdata[8*lane +: 8];
-                bram_rddata <= memory[word_addr];
-            end else bram_rddata <= 0;
+            cpu_bank <= word_addr[15:10];
+            cpu_read_valid <= word_addr < TOTAL_WORDS;
         end
 
-    // read one packed word and remember which byte the scanout requested.
     always_ff @(posedge pixel_clk) begin
-        scan_word <= memory[scan_word_addr];
+        scan_bank <= scan_word_addr[15:10];
+        scan_read_valid <= scan_addr < 76800;
         scan_lane <= scan_addr[1:0];
     end
+
+    for (genvar bank = 0; bank < BANK_COUNT; bank = bank + 1) begin : banks
+        (* ram_style = "block" *) logic [31:0] memory [0:BANK_WORDS-1];
+        logic [31:0] cpu_data, scan_data;
+        assign cpu_bank_data[bank] = cpu_data;
+        assign scan_bank_data[bank] = scan_data;
+
+        // read-first cpu port with independent byte write enables.
+        always_ff @(posedge bram_clk)
+            if (bram_en && word_addr < TOTAL_WORDS && word_addr[15:10] == bank) begin
+                for (int lane = 0; lane < 4; lane = lane + 1)
+                    if (bram_we[lane])
+                        memory[word_addr[9:0]][8*lane +: 8] <= bram_wrdata[8*lane +: 8];
+                cpu_data <= memory[word_addr[9:0]];
+            end
+
+        // the scanout port remains a one-cycle, independent-clock read.
+        always_ff @(posedge pixel_clk)
+            if (scan_addr < 76800 && scan_word_addr[15:10] == bank)
+                scan_data <= memory[scan_word_addr[9:0]];
+    end
+
+    assign bram_rddata = cpu_read_valid ? cpu_bank_data[cpu_bank] : 32'd0;
+    assign scan_word = scan_read_valid ? scan_bank_data[scan_bank] : 32'd0;
     // select the requested rgb332 byte from the packed scanout word.
     assign scan_pixel = scan_word[8*scan_lane +: 8];
 endmodule

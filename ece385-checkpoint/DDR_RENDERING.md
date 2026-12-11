@@ -151,6 +151,14 @@ Reset the complete AXI subsystem after an AXI fault/timeout; do not reset only
 the master while a transaction may still be outstanding.
 
 Both new builds instantiate the **same `cpu_framebuffer` packed BRAM module**.
+Its physical storage is split into 38 banks of 1,024 32-bit words to avoid
+rounding the entire inferred array to 65,536 words. The final bank's unused
+512 words are not addressable. The target is 38 RAMB36 blocks, subject to
+confirmation in Vivado's synthesis utilization report. CPU byte enables,
+read-first behavior, and one-cycle CPU/scanout reads are unchanged.
+`packed_framebuffer_tb.sv` checks every logical word and scanout pixel, byte
+enables, bank boundaries, disabled-port behavior, and out-of-range CPU accesses;
+it is included in `test_scene_asset.py` RTL runs.
 The hardware renderer drives its byte-write port directly; MicroBlaze drives it
 through AXI BRAM Controller. Only one 153,600-byte double-buffer allocation is
 present per board. HDMI selects the front bank, and both renderers begin with

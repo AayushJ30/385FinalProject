@@ -21,6 +21,15 @@ module ddr_scene_tb;
     wire [3:0] red, green, blue;
     wire hsync, vsync, active;
     ddr_gpu_framebuffer dut (.enable(1'b1), .init_calib_complete(1'b1), .*);
+    // snapshot actual bank contents at each swap, before the delayed image check.
+    // avoid continuously tracing every memory word during framebuffer writes.
+    logic [31:0] framebuffer_words [0:38399];
+    for (genvar bank = 0; bank < 38; bank = bank + 1) begin : framebuffer_view
+        always @(scan_buffer_select)
+            for (integer offset = 0; offset < 1024; offset = offset + 1)
+                if (bank*1024 + offset < 38400)
+                    framebuffer_words[bank*1024 + offset] = dut.buffers.banks[bank].memory[offset];
+    end
     scanout scan (.*);
     logic [31:0] memory [0:19999];
     logic [31:0] expected_stats [0:7];
@@ -98,7 +107,7 @@ module ddr_scene_tb;
             base = scan_buffer_select ? 19200 : 0;
             hash = 0; nonzero = 0;
             for (integer p = 0; p < 76800; p = p+1) begin
-                pixel = dut.buffers.memory[base+p/4][8*(p%4) +: 8];
+                pixel = framebuffer_words[base+p/4][8*(p%4) +: 8];
                 if (pixel !== expected_pixels[index*76800+p])
                     $fatal(1, "frame=%0d pixel=%0d actual=%x expected=%x", index, p, pixel, expected_pixels[index*76800+p]);
                 hash = hash*33 + pixel;
