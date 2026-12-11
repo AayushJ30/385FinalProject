@@ -295,10 +295,7 @@ module tb;
                 else
                     observed_pixel = frame_dut.memory0[i];
                 if (observed_pixel !== expected_frames[frame][i])
-                    $fatal(1, "display frame %0d failed at pixel %0d: observed=0x%02x expected=0x%02x memory0=0x%02x memory1=0x%02x scan_buffer=%0d render_buffer=%0d",
-                           display_index, i, observed_pixel, expected_frames[frame][i],
-                           frame_dut.memory0[i], frame_dut.memory1[i],
-                           scan_buffer_select, frame_dut.render_buffer);
+                    $fatal(1, "display frame %0d failed at pixel %0d", display_index, i);
                 checksum = checksum * 33 + observed_pixel;
                 expected_checksum = expected_checksum * 33 + expected_frames[frame][i];
                 if (observed_pixel != 0) ++nonzero;
@@ -423,7 +420,8 @@ module tb;
                 frame_swap_cycle[frame] < 0)
                 $fatal(1, "missing timing marker for frame %0d", frame);
 
-            $display("FRAME index=%0d scene=%0d clear_cycles=%0d render_cycles=%0d display_wait_cycles=%0d",
+            $display("FRAME index=%0d scene=%0d clear_cycles=%0d "
+                     "render_cycles=%0d display_wait_cycles=%0d",
                      frame, frame % FRAME_COUNT, frame_clear_writes[frame],
                      frame_final_done[frame] - frame_first_clear[frame] + 1,
                      frame_swap_cycle[frame] - frame_final_done[frame]);
@@ -439,7 +437,8 @@ module tb;
                         ref_covered[frame % FRAME_COUNT][triangle])
                     $fatal(1, "triangle statistics failed for frame %0d triangle %0d",
                            frame, triangle);
-                $display("FRAME triangle=%0d index=%0d launch_to_done_cycles=%0d tested=%0d covered=%0d writes=%0d",
+                $display("FRAME triangle=%0d index=%0d launch_to_done_cycles=%0d "
+                         "tested=%0d covered=%0d writes=%0d",
                          triangle, frame,
                          triangle_done[frame][triangle] -
                          triangle_start[frame][triangle] + 1,
