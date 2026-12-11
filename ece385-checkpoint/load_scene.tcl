@@ -15,7 +15,8 @@ for {set attempt 0} {$attempt < 100} {incr attempt} {
     if {![catch {
         mwr 0x87fffff0 0x13579bdf
         set value [mrd -value 0x87fffff0]
-        if {[scan [string trim $value] %x number] == 1 && $number == 0x13579bdf} { set calibrated 1 }
+        # xsct mrd -value reports this target's value in decimal.
+        if {[scan [string trim $value] %d number] == 1 && $number == 324508639} { set calibrated 1 }
     }]} {
         if {$calibrated} { break }
     }
@@ -25,5 +26,5 @@ if {!$calibrated} { error "ddr scratch test failed; check mig calibration and ad
 dow $application_elf
 dow -data $scene_file 0x82000000
 set magic [string trim [mrd -value 0x82000000]]
-if {[scan $magic %x number] != 1 || $number != 0x31525453} { error "asset readback failed" }
+if {[scan $magic %d number] != 1 || $number != 827479123} { error "asset readback failed" }
 con

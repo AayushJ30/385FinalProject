@@ -193,6 +193,8 @@ source `load_scene.tcl`. It checks DDR through the reserved scratch word, loads
 the ELF and binary, checks the asset magic, then runs the application. The
 hardware enable remains zero until the loader executes. Always reset the whole
 design before restarting an app so CPU and scanout buffer ownership agree.
+The loader parses XSCT's decimal `mrd -value` output for the scratch and asset
+checks.
 
 ## Timing interpretation
 
