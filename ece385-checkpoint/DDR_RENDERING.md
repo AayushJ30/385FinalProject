@@ -25,7 +25,16 @@ tested/covered counts and image hashes for every frame. Small assets also get
 raw reference image hex files. Metadata headers for C and SV are emitted.
 
 To test RTL in Vivado, open a separate Vivado session and source `sim_ddr.tcl`.
-It uses XSim and does not require Icarus. The test uses actual 800x525 frame
+It uses XSim and does not require Icarus. The launch script creates a unique
+disk-backed project under
+`build/xsim_ddr_*`, checks all three fixture files and source dependencies before
+creating the project, quotes simulator paths, and disables all-signal waveform
+logging. Close any existing project before sourcing it. Use only the four-frame
+fixture in `build/fixture`, not the full asset in `build/scene`.
+`python test_sim_ddr_script.py` checks launch-script control flow using Tcl stubs;
+it does not validate Vivado commands or XSim's command-line parsing.
+
+The test uses actual 800x525 frame
 boundaries with independent render/pixel clocks (100 MHz render, accelerated
 71.4 MHz simulation scanout), and checks the real packed
 framebuffer memory and its scanout read port. Typical output includes:
