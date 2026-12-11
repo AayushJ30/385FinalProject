@@ -1,8 +1,12 @@
 module scene_stream_renderer #(
     parameter logic [31:0] ASSET_BASE = 32'h82000000,
-    parameter logic [31:0] ASSET_CAPACITY = 32'h04000000
+    parameter logic [31:0] ASSET_CAPACITY = 32'h02000000,
+    parameter logic [31:0] VIDEO2_BASE = 32'h84000000,
+    parameter logic [31:0] VIDEO2_CAPACITY = 32'h03fffff0
 ) (
     input logic clk, reset, enable,
+    input logic requested_video,
+    output logic active_video,
     output wire request_valid,
     input logic request_ready,
     output logic [31:0] request_addr,
@@ -25,6 +29,8 @@ module scene_stream_renderer #(
         ADVANCE, COMPLETE, WAIT_SWAP, FAILED} State;
     State state;
     logic [31:0] frames, asset_bytes, triangle_offset, triangle_index;
+    wire [31:0] asset_base = active_video ? VIDEO2_BASE : ASSET_BASE;
+    wire [31:0] asset_capacity = active_video ? VIDEO2_CAPACITY : ASSET_CAPACITY;
     logic [16:0] clear_addr;
     logic [127:0] triangle;
     logic [63:0] cycles, wait_cycles;
@@ -68,6 +74,7 @@ module scene_stream_renderer #(
     always_ff @(posedge clk) begin
         if (reset) begin
             state <= IDLE;
+            active_video <= 0;
             ready <= 0; frame_done_toggle <= 0; render_buffer <= 1;
             error <= 0; frame_index <= 0; ack_seen <= 0;
             render_cycles <= 0; display_wait_cycles <= 0;
@@ -85,26 +92,26 @@ module scene_stream_renderer #(
                 HEADER_REQ: if (request_ready) state <= HEADER;
                 HEADER: if (record_valid) begin
                     if (field0 != 32'h31525453 || field1 == 0 || field1 > 65536 ||
-                        field2 > ASSET_CAPACITY || field2 < 16 + field1*16 || field3 != 16) begin
+                        field2 > asset_capacity || field2 < 16 + field1*16 || field3 != 16) begin
                         error <= 1; state <= FAILED;
                     end else begin
                         frames <= field1; asset_bytes <= field2; state <= CLEAR;
                     end
                 end
                 CLEAR: if (clear_addr == 76799) begin
-                    request_addr <= ASSET_BASE + 16 + frame_index*16;
+                    request_addr <= asset_base + 16 + frame_index*16;
                     state <= DIRECTORY_REQ;
                 end else clear_addr <= clear_addr + 1;
                 DIRECTORY_REQ: if (request_ready) state <= DIRECTORY;
                 DIRECTORY: if (record_valid) begin
-                    if (field0[3:0] != 0 || field1 > 4096 || field3 > 76800 ||
+                    if (field0[3:0] != 0 || field1 > 1000 || field3 > 76800 ||
                         field0 < 16 + frames*16 || field0 > asset_bytes ||
                         field1 > (asset_bytes-field0)/16) begin
                         error <= 1; state <= FAILED;
                     end else begin
                         triangle_offset <= field0; triangle_count <= field1;
                         expected_checksum <= field2; expected_nonzero <= field3;
-                        request_addr <= ASSET_BASE + field0;
+                        request_addr <= asset_base + field0;
                         if (field1 == 0) state <= COMPLETE;
                         else state <= TRI_REQ;
                     end
@@ -124,7 +131,7 @@ module scene_stream_renderer #(
                 ADVANCE: if (triangle_index + 1 == triangle_count) state <= COMPLETE;
                     else begin
                         triangle_index <= triangle_index + 1;
-                        request_addr <= ASSET_BASE + triangle_offset + (triangle_index+1)*16;
+                        request_addr <= asset_base + triangle_offset + (triangle_index+1)*16;
                         state <= TRI_REQ;
                     end
                 COMPLETE: begin
@@ -144,6 +151,14 @@ module scene_stream_renderer #(
                         triangle_index <= 0; clear_addr <= 0; cycles <= 0;
                         tested_pixels <= 0; covered_pixels <= 0;
                         state <= CLEAR;
+                        // switch only after the completed frame has been presented.
+                        // no transaction or rasterizer operation is outstanding here.
+                        if (requested_video != active_video) begin
+                            active_video <= requested_video;
+                            frame_index <= 0;
+                            request_addr <= requested_video ? VIDEO2_BASE : ASSET_BASE;
+                            state <= HEADER_REQ;
+                        end
                     end
                 end
                 default: state <= FAILED;

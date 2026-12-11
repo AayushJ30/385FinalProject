@@ -24,6 +24,9 @@
 #ifndef RENDER_CLOCK_HZ
 #define RENDER_CLOCK_HZ 100000000u
 #endif
+#ifndef VIDEO_STATUS_BASE
+#define VIDEO_STATUS_BASE 0x40020000u
+#endif
 
 #ifndef DDR_HW_LOADER
 /* sample at least once per triangle and during waits to extend timer wraps. */
@@ -37,7 +40,7 @@ static uint64_t ticks(void)
     return total;
 }
 
- #endif
+#endif
 
 static void print_u64(uint64_t value)
 {
@@ -55,19 +58,34 @@ int main(void)
     Xil_DCacheDisable();
     XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 0);
     XGpio_WriteReg(CONTROL_BASE, XGPIO_TRI_OFFSET, 0);
-    SceneAsset scene;
-    if (!scene_open(&scene, (const volatile void *)(uintptr_t)SCENE_DDR_BASE, SCENE_CAPACITY)) {
-        xil_printf("invalid scene asset; load scene_asset.bin at 0x82000000 before running\r\n");
+    SceneAsset videos[2];
+    if (!video_open(&videos[0], (const volatile void *)(uintptr_t)SCENE_DDR_BASE, VIDEO1_CAPACITY) ||
+        !video_open(&videos[1], (const volatile void *)(uintptr_t)VIDEO2_BASE, VIDEO2_CAPACITY)) {
+        xil_printf("invalid video assets; load both videos with load_videos.tcl before running\r\n");
         return 1;
     }
+    XGpio_WriteReg(VIDEO_STATUS_BASE, XGPIO_TRI_OFFSET, 0xffffffffu);
+    xil_printf("videos loaded video1_frames=%u video2_frames=%u active_video=1\r\n",
+               (unsigned)videos[0].frames, (unsigned)videos[1].frames);
 #ifdef DDR_HW_LOADER
     /* geometry is read by the axi hardware reader after this single enable write. */
-    xil_printf("hardware scene frames=%u bytes=%u\r\n", (unsigned)scene.frames, (unsigned)scene.bytes);
-    XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1);
+    XGpio_WriteReg(STATUS_BASE, XGPIO_TRI_OFFSET, 0xffffffffu);
     uint32_t previous_done = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET) >> 31;
+    uint32_t previous_video_status = 0;
+    XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1);
     for (;;) {
         uint32_t status;
-        do { status = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET); } while ((status >> 31) == previous_done);
+        /* restore the frame selector before polling for the next completion. */
+        XGpio_WriteReg(CONTROL_BASE, XGPIO_DATA_OFFSET, 1);
+        do {
+            uint32_t selection = XGpio_ReadReg(VIDEO_STATUS_BASE, XGPIO_DATA_OFFSET) & 3u;
+            if (selection != previous_video_status) {
+                xil_printf("hw requested_video=%u active_video=%u\r\n",
+                           (unsigned)((selection & 1u) + 1), (unsigned)((selection >> 1) + 1));
+                previous_video_status = selection;
+            }
+            status = XGpio_ReadReg(STATUS_BASE, XGPIO_DATA_OFFSET);
+        } while ((status >> 31) == previous_done);
         previous_done = status >> 31;
         uint32_t frame = status & 0x7fffffffu;
         uint32_t tested, covered, render_low, render_high, wait_low, wait_high;
@@ -100,7 +118,10 @@ int main(void)
     XTmrCtr_LoadTimerCounterReg(TIMER_BASE, 0);
     XTmrCtr_SetControlStatusReg(TIMER_BASE, 0, XTC_CSR_ENABLE_TMR_MASK | XTC_CSR_AUTO_RELOAD_MASK);
     uint32_t control = 0, ack = 0, back_buffer = 1;
-    for (uint32_t index = 0;; index = (index + 1) % scene.frames) {
+    VideoPlayback playback = {0, 0};
+    for (;;) {
+        uint32_t index = playback.frame;
+        const SceneAsset *scene = &videos[playback.video];
         volatile uint8_t *back = (volatile uint8_t *)(uintptr_t)(FRAMEBUFFER_BASE + back_buffer*PIXELS);
         uint64_t start = ticks();
         for (unsigned p = 0; p < PIXELS; ++p) back[p] = 0;
@@ -108,11 +129,11 @@ int main(void)
         uint64_t clear = ticks() - start;
         SceneFrame frame;
         Stats total = {0, 0};
-        if (!scene_frame(&scene, index, &frame)) return 2;
+        if (!scene_frame(scene, index, &frame) || frame.count > VIDEO_MAX_TRIANGLES) return 2;
         for (uint32_t i = 0; i < frame.count; ++i) {
             Triangle triangle;
             int active;
-            if (!scene_triangle(&scene, &frame, i, &triangle, &active)) return 3;
+            if (!scene_triangle(scene, &frame, i, &triangle, &active)) return 3;
             if (active) {
                 Stats one = rasterize(&triangle, back);
                 total.tested += one.tested;
@@ -139,8 +160,8 @@ int main(void)
         }
         uint64_t wait = ticks() - wait_start;
         back_buffer ^= 1;
-        xil_printf("frame=%u triangles=%u tested=%u covered=%u writes=%u clear_cycles=",
-                   (unsigned)index, (unsigned)frame.count, (unsigned)total.tested,
+        xil_printf("cpu video=%u frame=%u triangles=%u tested=%u covered=%u writes=%u clear_cycles=",
+                   (unsigned)(playback.video + 1), (unsigned)index, (unsigned)frame.count, (unsigned)total.tested,
                    (unsigned)total.covered, (unsigned)total.covered);
         print_u64(clear);
         xil_printf(" render_cycles="); print_u64(render);
@@ -148,6 +169,12 @@ int main(void)
         xil_printf(" render_fps_milli="); print_u64(render ? 1000ull*RENDER_CLOCK_HZ/render : 0);
         xil_printf(" display_wait_cycles="); print_u64(wait);
         xil_printf(" checksum=%x nonzero=%u correctness=PASS\r\n", (unsigned)hash, (unsigned)nonzero);
+        uint32_t requested = XGpio_ReadReg(VIDEO_STATUS_BASE, XGPIO_DATA_OFFSET) & 1u;
+        uint32_t previous = playback.video;
+        video_next(&playback, requested, scene->frames);
+        if (playback.video != previous)
+            xil_printf("cpu requested_video=%u active_video=%u next_frame=0\r\n",
+                       (unsigned)(requested + 1), (unsigned)(playback.video + 1));
     }
 #endif
 }

@@ -7,6 +7,49 @@ The supplied 1,800-frame/1,000-record stress workload changes geometry, winding,
 color and visibility. It is test content, not the authored Gojo/Sukuna animation.
 Artist-authored triangle lists can replace it without changing the renderers.
 
+## BTN1/BTN2 video selection
+
+Both DDR board builds start with video 1. BTN1 selects video 1 and BTN2 selects
+video 2; changing videos restarts at frame zero. Selecting the current video
+does not restart it. Both/neither pressed retain the latched request. Inputs use
+two synchronization registers and **no debounce logic**. BTN0 still resets the
+whole design and restores video 1.
+
+A request takes effect after the current frame's swap acknowledgment, before
+the next render. The last complete image remains visible until the new video
+has rendered a complete frame. No triangle or AXI transaction is interrupted.
+Both videos loop without skipping frames or adding playback pacing: 3,600 frames
+take approximately one minute only when rendering keeps up with 60 Hz scanout.
+CPU playback can be slower. Both assets are required, with at most 1,000 triangle
+records per frame (including inactive records).
+
+For this update, rebuild **both** fresh Vivado projects, export their new XSAs,
+and rebuild both Vitis applications. The scripts add BTN1/J1 and BTN2/G2
+LVCMOS25 ports and selection GPIO at `0x40020000`. Bit zero is the requested
+video (0 or 1); on the hardware board bit one is the active video. The CPU
+tracks its active video in software. UART selection messages use video numbers
+1 and 2. The hardware enable is explicitly sliced from control GPIO bit zero.
+The FPGA part remains `xc7s50csga324-1IL`.
+
+Run the small dual-video regression with `python test_video_switch.py`. It
+compares CPU and hardware images for eleven displayed frames across startup,
+looping, switches and restarts; exercises held, bouncing, simultaneous and
+alternating requests; checks framebuffer ownership and active-slot AXI reads;
+and tests loader rejection before downloading malformed assets.
+
+For Vivado/XSim without Icarus, run:
+
+```sh
+python test_video_switch.py --fixture-only build/video_fixture
+```
+
+Then source `sim_videos.tcl` in a fresh Vivado session with no project open.
+It registers the renderer, reader, framebuffer, scanout, `video_selector.v`,
+`video_switch_tb.sv`, and `scene.svh`. It uses real 800×525 frame boundaries with
+an accelerated simulation pixel clock. The small fixtures are tests, not the
+authored 3,600-frame animation. `--cpu-only` runs CPU and mock-XSCT loader checks
+without an RTL simulator.
+
 ## Build and test the asset
 
 Run commands from this directory:
@@ -83,7 +126,9 @@ This preserves the existing 32-bit edge arithmetic without overflow.
 
 Only flag bit zero is defined. Inactive records are decoded but not rasterized.
 Empty frames clear to black. Both windings, offscreen triangles and degenerates
-are supported. Limits are 65,536 frames, 4,096 records/frame, and a 64 MiB asset.
+are supported. The generic format supports 65,536 frames, 4,096 records/frame,
+and a 64 MiB asset; these dual-video board builds enforce 1,000 records/frame
+and the smaller per-slot capacities below.
 Header, frame ranges, record flags and coordinate limits are checked on both
 paths. A failure stops publishing new frames and requires whole-design reset.
 
@@ -95,17 +140,22 @@ texture sampling or alpha blending.
 | Address range | Use |
 |---|---|
 | `0x80000000..0x81ffffff` | application/code/heap if not using local BRAM |
-| `0x82000000..0x85ffffff` | reserved scene asset, identical on both boards |
+| `0x82000000..0x83ffffff` | video 1, 32 MiB slot |
+| `0x84000000..0x87ffffef` | video 2, 64 MiB minus 16 bytes |
 | `0x87fffff0..0x87ffffff` | reserved JTAG DDR scratch test |
 | `0xc0000000..0xc003ffff` | CPU framebuffer AXI window; only first 153,600 bytes are pixels |
 | `0x40000000` | control GPIO |
 | `0x40010000` | CPU swap-status or hardware metrics GPIO |
+| `0x40020000` | requested video; hardware also exposes active video |
 | `0x41c00000` | CPU AXI timer |
 
 Constrain the Vitis linker memory region so application sections, stack and heap
 never overlap the scene or scratch regions. The asset is data in DDR; neither
 renderer needs a runtime filesystem. DDR contents must be reloaded after power
 loss or FPGA reprogramming.
+For DDR-linked applications set the linker region origin to `0x80000000` and
+length to `0x02000000`; verify all code, stack and heap fit below `0x82000000`.
+Do not leave the linker region spanning the complete 128 MiB DDR.
 
 ## Vivado board builds
 
@@ -174,10 +224,10 @@ Use the standalone BSP and build `microblaze_ddr_main.c`, `scene_asset.c`,
 `raster.h`, and `scene.h`. Exclude the old `microblaze_main.c` from this app.
 
 - CPU build: no extra define. It renders every frame and reports UART metrics.
-- Hardware loader build: define `DDR_HW_LOADER`. It checks the asset header and
+- Hardware loader build: define `DDR_HW_LOADER`. It checks both assets and
   enables the hardware reader. It never computes pixel coverage.
 
-Override `CONTROL_BASE`, `STATUS_BASE`, `TIMER_BASE` and `FRAMEBUFFER_BASE` if
+Override `CONTROL_BASE`, `STATUS_BASE`, `VIDEO_STATUS_BASE`, `TIMER_BASE` and `FRAMEBUFFER_BASE` if
 your BSP generates different names. `RENDER_CLOCK_HZ` defaults to 100,000,000.
 Data cache is disabled for a reproducible baseline and JTAG asset visibility;
 instruction caching may remain enabled. Record compiler/cache configuration in
@@ -188,13 +238,31 @@ one timer wrap (about 42.95 seconds at 100 MHz).
 
 Program the bitstream, reset the whole design, and select the intended board's
 MicroBlaze target in XSDB. Do not automatically select a target when both boards
-are connected. Set absolute `scene_file` and `application_elf` variables and
-source `load_scene.tcl`. It checks DDR through the reserved scratch word, loads
-the ELF and binary, checks the asset magic, then runs the application. The
+are connected. Set absolute paths and load both videos once:
+
+```tcl
+set video1_file {C:/path/to/build/scene/scene_asset.bin}
+set video2_file {C:/path/to/build/video2/scene_asset.bin}
+set application_elf {C:/path/to/application.elf}
+source {C:/path/to/ece385-checkpoint/load_videos.tcl}
+```
+
+The existing video 1 binary can be reused. Generate video 2 from the supplied
+triangle animation with:
+
+```sh
+python build_scene_asset.py --input animation.json --workers 4 --output build/video2
+```
+
+The loader validates both headers, directory bounds, slot capacities and record
+limits before downloading. It checks DDR through the reserved scratch word,
+loads the ELF and both binaries, verifies both complete headers, then runs the
+application. The
 hardware enable remains zero until the loader executes. Always reset the whole
 design before restarting an app so CPU and scanout buffer ownership agree.
-The loader parses XSCT's decimal `mrd -value` output for the scratch and asset
-checks.
+The loader accepts decimal or hexadecimal `mrd -value` output. After loading,
+switch with BTN1/BTN2 without reset or another download. `load_scene.tcl` remains
+available for older single-asset builds; it is insufficient for these new apps.
 
 ## Timing interpretation
 

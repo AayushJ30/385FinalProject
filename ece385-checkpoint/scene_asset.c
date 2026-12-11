@@ -35,6 +35,28 @@ int scene_frame(const SceneAsset *s, uint32_t index, SceneFrame *f)
            f->nonzero <= PIXELS;
 }
 
+int video_open(SceneAsset *scene, const volatile void *data, size_t capacity)
+{
+    if (!scene_open(scene, data, capacity)) return 0;
+    for (uint32_t index = 0; index < scene->frames; ++index) {
+        SceneFrame frame;
+        if (!scene_frame(scene, index, &frame) || frame.count > VIDEO_MAX_TRIANGLES) return 0;
+    }
+    return 1;
+}
+
+/* call after a completed swap, before starting the next render interval. */
+void video_next(VideoPlayback *playback, uint32_t requested, uint32_t frame_count)
+{
+    requested &= 1u;
+    if (requested != playback->video) {
+        playback->video = requested;
+        playback->frame = 0;
+    } else {
+        playback->frame = playback->frame + 1 == frame_count ? 0 : playback->frame + 1;
+    }
+}
+
 int scene_triangle(const SceneAsset *s, const SceneFrame *f,
                    uint32_t index, Triangle *t, int *active)
 {

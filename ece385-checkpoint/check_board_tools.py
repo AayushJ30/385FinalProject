@@ -40,7 +40,7 @@ uint32_t XTmrCtr_GetTimerCounterReg(uintptr_t, unsigned);''',
                             '-I',work,*defines,'microblaze_ddr_main.c'],cwd=ROOT,check=True)
     print('cpu and loader app syntax PASS (declaration stubs; real Vitis build still required)')
     subprocess.run(['tclsh'],input='''
-foreach filename {create_ddr_design.tcl sim_ddr.tcl load_scene.tcl} {
+foreach filename {create_ddr_design.tcl sim_ddr.tcl sim_videos.tcl load_scene.tcl load_videos.tcl} {
     set handle [open $filename r]
     set script [read $handle]
     close $handle

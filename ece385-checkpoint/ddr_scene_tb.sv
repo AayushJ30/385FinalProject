@@ -20,6 +20,8 @@ module ddr_scene_tb;
     wire [63:0] render_cycles, display_wait_cycles;
     wire [3:0] red, green, blue;
     wire hsync, vsync, active;
+    wire requested_video = 0;
+    wire active_video;
     ddr_gpu_framebuffer dut (.enable(1'b1), .init_calib_complete(1'b1), .*);
     // snapshot actual bank contents at each swap, before the delayed image check.
     // avoid continuously tracing every memory word during framebuffer writes.

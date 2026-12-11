@@ -4,7 +4,9 @@ The new DDR triangle-stream CPU/hardware renderer is documented in
 [DDR_RENDERING.md](DDR_RENDERING.md). It accepts full per-frame triangle lists,
 shares the same packed double-buffer memory on both builds, and includes XSim
 tests and Vivado/JTAG integration scripts. The instructions below describe the
-preserved seven-triangle BRAM demo.
+preserved seven-triangle BRAM demo. The DDR builds now support BTN1/BTN2 video
+selection on both boards; see the linked guide for rebuilding, `load_videos.tcl`,
+and the `sim_videos.tcl` switching regression.
 
 Run `python3 generate.py` after editing the six coordinates and RGB332 color in
 `scene.txt`. Coordinates are signed 14-bit raw values with four fractional bits,

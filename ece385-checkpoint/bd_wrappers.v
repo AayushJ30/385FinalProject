@@ -35,6 +35,8 @@ module ddr_gpu_framebuffer_bd (
     (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_HIGH" *)
     input wire reset,
     input wire pixel_clk, enable, init_calib_complete,
+    input wire requested_video,
+    output wire active_video,
     input wire [16:0] scan_addr,
     input wire scan_buffer_select, swap_ack_toggle,
     output wire [7:0] scan_pixel,
@@ -76,6 +78,8 @@ module ddr_gpu_framebuffer_bd (
     output wire m_axi_rready
 );
     ddr_gpu_framebuffer impl (
+        .requested_video(requested_video),
+        .active_video(active_video),
         .clk(clk),
         .reset(reset),
         .pixel_clk(pixel_clk),

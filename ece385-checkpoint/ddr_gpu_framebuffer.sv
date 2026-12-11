@@ -6,6 +6,8 @@ module ddr_gpu_framebuffer (
     (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_HIGH" *)
     input wire reset,
     input wire pixel_clk, enable, init_calib_complete,
+    input wire requested_video,
+    output wire active_video,
     input wire [16:0] scan_addr,
     input wire scan_buffer_select, swap_ack_toggle,
     output wire [7:0] scan_pixel,
@@ -60,6 +62,7 @@ module ddr_gpu_framebuffer (
     axi_scene_reader reader (.error(reader_error), .*);
     scene_stream_renderer renderer (
         .clk(clk), .reset(reset), .enable(enable && calibrated),
+        .requested_video(requested_video), .active_video(active_video),
         .request_valid(request_valid), .request_ready(request_ready), .request_addr(request_addr),
         .record_valid(record_valid), .record_ready(record_ready), .record_data(record_data),
         .reader_error(reader_error), .swap_ack_toggle(swap_ack_toggle),

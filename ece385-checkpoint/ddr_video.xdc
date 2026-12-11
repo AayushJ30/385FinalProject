@@ -7,3 +7,6 @@ set_property -dict {PACKAGE_PIN T14 IOSTANDARD TMDS_33} [get_ports {hdmi_tmds_da
 set_property -dict {PACKAGE_PIN U17 IOSTANDARD TMDS_33} [get_ports {hdmi_tmds_data_p[0]}]
 set_property -dict {PACKAGE_PIN R16 IOSTANDARD TMDS_33} [get_ports {hdmi_tmds_data_p[1]}]
 set_property -dict {PACKAGE_PIN R14 IOSTANDARD TMDS_33} [get_ports {hdmi_tmds_data_p[2]}]
+# synchronized video-selection buttons; btn0 remains the existing system reset.
+set_property -dict {PACKAGE_PIN J1 IOSTANDARD LVCMOS25} [get_ports btn1]
+set_property -dict {PACKAGE_PIN G2 IOSTANDARD LVCMOS25} [get_ports btn2]
