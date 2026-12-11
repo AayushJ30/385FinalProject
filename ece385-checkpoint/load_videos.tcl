@@ -1,5 +1,4 @@
-# xsct: program/reset the whole design and select its microblaze target first.
-# reserve application memory to 0x80000000..0x81ffffff in the linker script.
+
 proc video_u32 {bytes offset} {
     binary scan [string range $bytes $offset [expr {$offset + 3}]] cu* octets
     if {[llength $octets] != 4} { error "truncated video metadata" }

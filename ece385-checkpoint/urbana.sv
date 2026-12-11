@@ -10,6 +10,8 @@ module urbana_video (
     logic pclk, sclk, locked;
     logic reset_async;
     assign reset_async = reset_rtl_0 || !locked;
+
+    //hope this works
     (* ASYNC_REG = "TRUE" *) logic [1:0] pixel_rst, render_rst;
     logic [3:0] red, green, blue;
     logic hsync, vsync, active;

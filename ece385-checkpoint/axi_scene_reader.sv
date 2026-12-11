@@ -24,8 +24,9 @@ module axi_scene_reader #(
     input logic m_axi_rlast, m_axi_rvalid,
     output logic m_axi_rready
 );
-    // one aligned four-beat transaction and one record holding register.
-    // alignment prevents any burst from crossing an axi 4 kib boundary.
+
+    // aligned 4 beat transaction and a record holding register.
+    // aligned to prevent burst from crossing an axi 4 kib boundary.
     typedef enum logic [2:0] {IDLE, ADDRESS, DATA, HOLD, FAILED} State;
     State state;
     logic [1:0] beat;
@@ -58,6 +59,7 @@ module axi_scene_reader #(
                     if (request_addr[3:0] != 0) begin
                         error <= 1;
                         state <= FAILED;
+                        
                     end else begin
                         m_axi_araddr <= request_addr;
                         beat <= 0;
@@ -67,23 +69,28 @@ module axi_scene_reader #(
                 ADDRESS: if (m_axi_arready) begin
                     timeout_count <= 0;
                     state <= DATA;
+
                 end
                 DATA: if (m_axi_rvalid) begin
                     timeout_count <= 0;
                     if (m_axi_rresp != 0 || m_axi_rlast != (beat == 3)) begin
                         error <= 1;
                         state <= FAILED;
+
                     end else begin
                         record_data[32*beat +: 32] <= m_axi_rdata;
                         if (beat == 3) begin
                             record_valid <= 1;
                             state <= HOLD;
+                            
                         end else beat <= beat + 1'b1;
                     end
                 end
                 HOLD: if (record_ready) begin
                     record_valid <= 0;
                     state <= IDLE;
+
+
                 end
                 default: state <= FAILED;
             endcase
@@ -91,6 +98,7 @@ module axi_scene_reader #(
                 error <= 1;
                 record_valid <= 0;
                 state <= FAILED;
+
             end
         end
     end

@@ -9,7 +9,7 @@ module gpu_framebuffer (
 );
     `include "scene.svh"
 
-    // render one buffer while scanout reads the other.
+    // render one buffer while scanout reads the other
     typedef enum logic [1:0] {CLEAR, LAUNCH, RENDER, WAIT_SWAP} State;
     State state;
     logic [16:0] clear_addr, draw_addr;
@@ -52,7 +52,7 @@ assign write_enable = !reset && ((state == CLEAR) || wr);
 assign write_addr   = (state == CLEAR) ? clear_addr : draw_addr;
 assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
-    // independent-clock xpm memories keep both framebuffers in block ram.
+    // independent-clock xpm memories keep both framebuffers in block ram
     xpm_memory_sdpram #(
         .ADDR_WIDTH_A(17),
         .ADDR_WIDTH_B(17),
@@ -137,7 +137,7 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
 
     assign scan_pixel = scan_buffer_select ? memory1_scan_pixel : memory0_scan_pixel;
 
-    // simulation-only mirrors let the testbench inspect the framebuffer.
+    // this is sim only mirrors let the testbench inspect the framebuffer
     // synthesis translate_off
     always_ff @(posedge clk)
         if (write_enable) begin
@@ -148,7 +148,7 @@ assign write_data   = (state == CLEAR) ? 8'h00 : draw_pixel;
         end
     // synthesis translate_on
 
-// synchronize the display-side swap toggle into the render clock domain.
+// synchronize the display-side swap toggle into the render clock domain
 always_ff @(posedge clk)
     if (reset) begin
         swap_ack_meta <= 1'b0;
@@ -158,7 +158,7 @@ always_ff @(posedge clk)
         swap_ack_sync <= swap_ack_meta;
     end
 
-// clear, render, publish, then reuse the old front buffer after the swap.
+// clear render publish` then reuse the old front buffer after the swap
 always_ff @(posedge clk)
     if (reset) begin
         state <= CLEAR;

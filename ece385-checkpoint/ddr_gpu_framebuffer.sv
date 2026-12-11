@@ -56,11 +56,15 @@ module ddr_gpu_framebuffer (
     logic render_buffer, write_enable;
     logic [16:0] write_addr;
     logic [7:0] write_pixel;
+
+    //hope this works
     (* ASYNC_REG = "TRUE" *) logic calibrated_meta, calibrated;
+    
     always_ff @(posedge clk) begin
         if (reset) begin calibrated_meta <= 0; calibrated <= 0; end
         else begin calibrated_meta <= init_calib_complete; calibrated <= calibrated_meta; end
     end
+
     axi_scene_reader reader (.error(reader_error), .*);
     scene_stream_renderer renderer (
         .clk(clk), .reset(reset), .enable(enable && calibrated),

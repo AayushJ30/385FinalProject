@@ -25,8 +25,6 @@ module video_switch_tb;
     video_selector selector (.clk(clk), .reset(reset), .btn1(btn1), .btn2(btn2), .requested_video(requested_video));
     wire active_video;
     ddr_gpu_framebuffer dut (.enable(1'b1), .init_calib_complete(1'b1), .*);
-    // snapshot actual bank contents at each swap, before the delayed image check.
-    // avoid continuously tracing every memory word during framebuffer writes.
     logic [31:0] framebuffer_words [0:38399];
     for (genvar bank = 0; bank < 38; bank = bank + 1) begin : framebuffer_view
         always @(scan_buffer_select)
@@ -48,8 +46,6 @@ module video_switch_tb;
     logic transaction_video = 0;
     time render_complete_time;
 
-    // axi model stalls address and data channels independently and holds
-    // response payloads until accepted. all records are fetched from this model.
     always @(posedge clk) begin
         if (reset) begin
             cycle <= 0; pending <= 0; m_axi_arready <= 0; m_axi_rvalid <= 0;
@@ -111,7 +107,6 @@ module video_switch_tb;
         end
     end
 
-    // inspect actual packed memory, not the legacy framebuffer's shadow arrays.
     task automatic check_frame(input integer index);
         reg [7:0] pixel;
         reg [31:0] hash;
@@ -199,7 +194,6 @@ module video_switch_tb;
     endtask
     initial begin
         wait (!reset);
-        // holding and bouncing the current choice must not restart its loop.
         buttons(1,0); buttons(0,0); buttons(1,0); buttons(0,0);
         buttons(1,1);
         if (requested_video !== 0) $fatal(1, "simultaneous buttons changed selection");
@@ -207,7 +201,6 @@ module video_switch_tb;
         wait (completed == 3 && dut.renderer.state == 3);
         buttons(0,1);
         if (requested_video !== 1) $fatal(1, "btn2 did not latch");
-        // a held request spans multiple frames and a complete video-two loop.
         wait (completed == 5 && dut.renderer.state == 3);
         buttons(1,1);
         if (requested_video !== 1) $fatal(1, "simultaneous buttons lost video two");
@@ -219,7 +212,6 @@ module video_switch_tb;
         wait (completed == 9 && dut.renderer.state == 12);
         buttons(1,0); buttons(0,0);
         wait (completed == 9 && dut.renderer.state == 3);
-        // latest exclusive request wins; both asserted retains that request.
         buttons(0,1); buttons(0,0); buttons(1,0); buttons(1,1); buttons(0,0);
         if (requested_video !== 0) $fatal(1, "latest request was not retained");
     end

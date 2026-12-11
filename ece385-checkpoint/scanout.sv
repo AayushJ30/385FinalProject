@@ -9,6 +9,8 @@ module scanout (
     output logic hsync, vsync, active
 );
     logic [9:0] x, y;
+
+    //hope this works
     (* ASYNC_REG = "TRUE" *) logic ready_meta, ready_sync;
     (* ASYNC_REG = "TRUE" *) logic frame_done_meta, frame_done_sync;
     logic frame_done_seen;
